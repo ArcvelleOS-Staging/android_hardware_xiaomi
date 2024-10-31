@@ -16,6 +16,12 @@ android_app {
     privileged: true,
 
     overrides: ["MusicFX"],
+
+    optimize: {
+        optimize: true,
+        shrink_resources: true,
+    },
+
     static_libs: [
         "SettingsLib",
         "SpaLib",
