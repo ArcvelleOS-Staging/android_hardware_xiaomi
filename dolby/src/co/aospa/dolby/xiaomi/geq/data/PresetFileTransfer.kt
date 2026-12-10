@@ -10,7 +10,7 @@ import android.net.Uri
 import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
-import kotlin.math.roundToInt
+import android.provider.OpenableColumns
 
 /** Keeps ten-band presets compatible and preserves native detail for Pro presets. */
 internal object PresetFileTransfer {
@@ -37,8 +37,18 @@ internal object PresetFileTransfer {
             require(length < bytes.size || input.read() == -1) { "Preset file is too large" }
             String(bytes, 0, length, Charsets.UTF_8)
         } ?: throw IllegalArgumentException("Unable to read preset file")
-        requireShallowJson(source)
-        val tokener = JSONTokener(source)
+        val text = source.removePrefix("\uFEFF").trimStart()
+        if (text.startsWith(GraphicEq.PREFIX, ignoreCase = true)) {
+            val gains = GraphicEq.parse(text)
+            val name = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME),
+                null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst()) cursor.getString(0) else null
+            }?.substringBeforeLast('.')?.removeSuffix(" GraphicEQ")?.trim()?.take(50)
+            return Preset(name = name?.takeIf { it.isNotBlank() } ?: "AutoEQ",
+                bandGains = gains, isUserDefined = true)
+        }
+        requireShallowJson(text)
+        val tokener = JSONTokener(text)
         val json = JSONObject(tokener)
         while (tokener.more()) {
             require(tokener.next() in " \t\r\n") { "Unexpected content after preset" }
@@ -69,34 +79,11 @@ internal object PresetFileTransfer {
             val gain = band.requireInt("gain")
             // Lunaris AutoEQ presets can reach +/-15 dB; this editor's DAX range is +/-10 dB.
             require(gain in -150..150) { "Preset gain is out of range" }
-            frequency to gain
+            frequency to gain.toDouble()
         }
-        require(sourceBands.zipWithNext().all { (left, right) -> left.first < right.first }) {
-            "Preset frequencies must be in ascending order"
-        }
-        // Standard presets retain the original ten-band mapping. Curves with
-        // more points are resampled to the device's actual twenty GEQ bands.
-        val frequencies = if (expectedBands == 10) {
-            EqualizerCurve.standardFrequencies
-        } else {
-            EqualizerCurve.nativeFrequencies
-        }
-        val gains = frequencies.map { frequency ->
-            val target = kotlin.math.ln(frequency.toDouble())
-            val upperIndex = sourceBands.indexOfFirst { kotlin.math.ln(it.first.toDouble()) >= target }
-            val gain = when {
-                upperIndex < 0 -> sourceBands.last().second.toDouble()
-                upperIndex == 0 -> sourceBands.first().second.toDouble()
-                else -> {
-                    val lower = sourceBands[upperIndex - 1]
-                    val upper = sourceBands[upperIndex]
-                    val fraction = (target - kotlin.math.ln(lower.first.toDouble())) /
-                        (kotlin.math.ln(upper.first.toDouble()) - kotlin.math.ln(lower.first.toDouble()))
-                    lower.second + fraction * (upper.second - lower.second)
-                }
-            }.roundToInt().coerceIn(-100, 100)
-            BandGain(frequency, gain)
-        }
+        val frequencies = if (expectedBands == 10) EqualizerCurve.standardFrequencies
+            else EqualizerCurve.nativeFrequencies
+        val gains = GraphicEq.resample(sourceBands, frequencies)
         val rawName = json.get("name")
         require(rawName is String && rawName.length <= 50) { "Preset name is invalid" }
         val name = rawName.trim()

@@ -125,7 +125,7 @@
     <string name="dolby_geq_import_title">Import preset</string>
     <string name="dolby_geq_preset_actions">Preset actions</string>
     <string name="dolby_geq_transfer_error_title">Preset unavailable</string>
-    <string name="dolby_geq_transfer_error">Choose a valid .ldp preset with 10, 15, or 20 bands.</string>
+    <string name="dolby_geq_transfer_error">Choose a 10-, 15-, or 20-band .ldp preset or an AutoEQ GraphicEQ text file.</string>
 
     <!-- Dolby profiles -->
     <string name="dolby_profile_dynamic">Dynamic</string>

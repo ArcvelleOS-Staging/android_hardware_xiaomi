@@ -130,7 +130,7 @@ fun EqualizerScreen(
                         presetStateHolder.SaveableStateProvider("presetSelector") {
                             PresetSelector(
                                 viewModel = viewModel,
-                                onImport = { importLauncher.launch(arrayOf("application/json", "application/octet-stream")) },
+                                onImport = { importLauncher.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) },
                                 onExport = { viewModel.prepareExport()?.let { exportLauncher.launch(it) } },
                             )
                         }
