@@ -26,15 +26,25 @@ internal class DeviceProfiles(private val context: Context, private val profileI
     val selectedProfile: Int?
         get() = assignments.value.firstOrNull { it.current }?.profile
 
-    fun refresh() {
+    init {
+        publish()
+    }
+
+    fun refresh(notifiedRoutes: List<AudioDeviceAttributes>? = null) {
         val output = try {
             // Dolby has one global effect. Follow the first media output on duplicated routes.
-            audio.getDevicesForAttributes(media).firstOrNull()?.let(::identify)
+            (notifiedRoutes ?: audio.getDevicesForAttributes(media)).firstOrNull()?.let(::identify)
         } catch (e: RuntimeException) {
             Log.w("DolbyDeviceProfiles", "Unable to read media route", e)
-            null
+            return
         }
-        if (output != current || assignments.value.isEmpty()) {
+        setCurrent(output)
+    }
+
+    fun clearCurrent() = setCurrent(null)
+
+    private fun setCurrent(output: DolbyOutput?) {
+        if (output != current) {
             current = output
             publish()
         }

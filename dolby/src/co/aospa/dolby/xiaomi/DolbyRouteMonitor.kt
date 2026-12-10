@@ -16,6 +16,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.media.AudioAttributes
+import android.media.AudioDeviceAttributes
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.os.Handler
@@ -24,7 +25,7 @@ import android.util.Log
 /** Tracks the media route whose PCM needs software DAP before LHDC encoding. */
 internal class DolbyRouteMonitor(
     context: Context,
-    private val onRouteChanged: () -> Unit,
+    private val onRouteChanged: (List<AudioDeviceAttributes>?) -> Unit,
 ) {
     private val context = context.applicationContext
     private val audioManager = context.getSystemService(AudioManager::class.java)!!
@@ -44,14 +45,18 @@ internal class DolbyRouteMonitor(
         // Retain a disconnected proxy too, so stop() can unregister it.
         var profileToClose: BluetoothA2dp? = null
 
+        // Use the same debounced callback for profile selection and DAP routing.
+        var pendingRoutes: List<AudioDeviceAttributes>? = null
         val changed = Runnable {
-            if (synchronized(lock) { registration === this }) {
-                onRouteChanged()
+            val routes = synchronized(lock) {
+                if (registration !== this) return@Runnable
+                pendingRoutes.also { pendingRoutes = null }
             }
+            onRouteChanged(routes)
         }
 
-        val routeListener = AudioManager.OnDevicesForAttributesChangedListener { _, _ ->
-            dispatchRouteChanged(this)
+        val routeListener = AudioManager.OnDevicesForAttributesChangedListener { _, routes ->
+            dispatchRouteChanged(this, routes)
         }
 
         val receiver = object : BroadcastReceiver() {
@@ -196,9 +201,13 @@ internal class DolbyRouteMonitor(
         dispatchRouteChanged(current)
     }
 
-    private fun dispatchRouteChanged(current: Registration) {
+    private fun dispatchRouteChanged(
+        current: Registration,
+        routes: List<AudioDeviceAttributes>? = null,
+    ) {
         synchronized(lock) {
             if (registration !== current) return
+            if (routes != null) current.pendingRoutes = routes.toList()
             handler.removeCallbacks(current.changed)
             handler.postDelayed(current.changed, ROUTE_CHANGE_DEBOUNCE_MS)
         }

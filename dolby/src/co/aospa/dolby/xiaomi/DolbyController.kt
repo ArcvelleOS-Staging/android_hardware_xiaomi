@@ -8,6 +8,7 @@ package co.aospa.dolby.xiaomi
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.media.AudioDeviceAttributes
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
@@ -46,8 +47,10 @@ internal class DolbyController private constructor(
         .map { it.toInt() }
     private val audioManager = context.getSystemService(AudioManager::class.java)!!
     private val handler = Handler(context.mainLooper)
-    private val routeMonitor = DolbyRouteMonitor(context) {
-        restoreCurrentProfileSafely()
+    private val routeMonitor = DolbyRouteMonitor(context) { routes ->
+        synchronized(settingsLock) {
+            if (registerCallbacks) restoreCurrentProfileSafely(routes)
+        }
     }
     private val stereoWideningSupported =
         context.getResources().getBoolean(R.bool.dolby_stereo_widening_supported)
@@ -120,6 +123,7 @@ internal class DolbyController private constructor(
                 routeMonitor.stop()
                 audioManager.unregisterAudioPlaybackCallback(playbackCallback)
                 audioManager.unregisterAudioDeviceCallback(audioDeviceCallback)
+                deviceProfiles.clearCurrent()
             }
             field = value
         }
@@ -382,11 +386,11 @@ internal class DolbyController private constructor(
         }
     }
 
-    private fun restoreCurrentProfileSafely() {
+    private fun restoreCurrentProfileSafely(routes: List<AudioDeviceAttributes>? = null) {
         try {
             synchronized(settingsLock) {
                 registerCallbacks = _enabled.value
-                if (_enabled.value) deviceProfiles.refresh()
+                if (_enabled.value) deviceProfiles.refresh(routes)
                 setCurrentProfile()
                 clearRecoveryRetry()
             }

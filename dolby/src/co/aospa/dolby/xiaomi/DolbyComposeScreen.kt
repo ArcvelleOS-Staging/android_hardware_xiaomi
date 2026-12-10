@@ -370,8 +370,8 @@ internal fun DolbyComposeScreen(
         )
     }
 
-    if (showDeviceProfiles) {
-        DeviceProfileDialog(controller) { showDeviceProfiles = false }
+    if (showDeviceProfiles && enabled) {
+        DeviceProfileSheet(controller) { showDeviceProfiles = false }
     }
     if (showAppProfiles) {
         AppProfileSheet(context = context, onDismiss = { showAppProfiles = false })
@@ -635,7 +635,8 @@ private fun HomePage(
             if (settingsLoaded) {
                 SwitchSetting(
                     title = stringResource(R.string.dolby_bass_enhancer),
-                    summary = stringResource(R.string.dolby_bass_summary),
+                    summary = activeName?.let { stringResource(R.string.dolby_bass_profile_summary, it) }
+                        ?: stringResource(R.string.dolby_bass_summary),
                     checked = bass,
                     onCheckedChange = onBassChange,
                 )
