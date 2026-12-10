@@ -9,6 +9,7 @@ package co.aospa.dolby.xiaomi.geq.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
@@ -107,6 +108,7 @@ fun EqualizerBands(viewModel: EqualizerViewModel) {
     val selected = (if (proMode) selectedNative else selectedNative / 2).coerceIn(bandGains.indices)
     fun selectBand(index: Int) { selectedNative = if (proMode) index else index * 2 }
     val selectedBand = bandGains[selected]
+    var graphGain by remember(preset, proMode, profile, revision) { mutableStateOf<Int?>(null) }
     var sliderPosition by remember(preset, selected, proMode) {
         mutableFloatStateOf(selectedBand.gain / 100f)
     }
@@ -124,9 +126,10 @@ fun EqualizerBands(viewModel: EqualizerViewModel) {
         }
     }
 
-    val responseGains = remember(bandGains, selected, sliderPosition) {
+    val displayedGain = graphGain?.let { it / 100f } ?: sliderPosition
+    val responseGains = remember(bandGains, selected, displayedGain) {
         bandGains.mapIndexed { index, band ->
-            if (index == selected) sliderPosition else band.gain / 100f
+            if (index == selected) displayedGain else band.gain / 100f
         }
     }
 
@@ -174,7 +177,7 @@ fun EqualizerBands(viewModel: EqualizerViewModel) {
                         contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                     ) {
                         Text(
-                            formatGain(sliderPosition),
+                            formatGain(displayedGain),
                             modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
                             style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
                             fontWeight = FontWeight.SemiBold,
@@ -229,7 +232,7 @@ fun EqualizerBands(viewModel: EqualizerViewModel) {
                 }
             }
             referenceBands?.getOrNull(selected)?.let { comparison ->
-                val delta = sliderPosition - comparison.gain / 100f
+                val delta = displayedGain - comparison.gain / 100f
                 Text(
                     stringResource(R.string.dolby_eq_compare_gain,
                         formatFrequency(displayedFrequencies[selected]), formatGain(delta)),
@@ -246,7 +249,8 @@ fun EqualizerBands(viewModel: EqualizerViewModel) {
                 }
                 // Position a new mode before its first frame; animate only later band selections.
                 val graphScroll = remember(proMode) { ScrollState(if (proMode) selectedOffset else 0) }
-                LaunchedEffect(graphScroll, selected, graphScroll.maxValue) {
+                LaunchedEffect(graphScroll, selected, graphScroll.maxValue, graphGain != null) {
+                    if (graphGain != null) return@LaunchedEffect
                     graphScroll.animateScrollTo(if (proMode) selectedOffset else 0)
                 }
                 Box(Modifier.fillMaxWidth().horizontalScroll(graphScroll, enabled = proMode)) {
@@ -256,8 +260,45 @@ fun EqualizerBands(viewModel: EqualizerViewModel) {
                             .height(166.dp)
                             .semantics {
                                 contentDescription = responseDescription
-                                stateDescription = "$selectedBandDescription, ${formatGain(sliderPosition)}"
+                                stateDescription = "$selectedBandDescription, ${formatGain(displayedGain)}"
                                 customActions = bandActions
+                            }
+                            .pointerInput(preset, proMode, profile, revision) {
+                                var index = 0
+                                var dragDistance = 0f
+                                try {
+                                    detectDragGesturesAfterLongPress(
+                                        onDragStart = { touch ->
+                                            val edge = 14.dp.toPx()
+                                            val width = (size.width - 2 * edge).coerceAtLeast(1f)
+                                            index = (((touch.x - edge) / width).coerceIn(0f, 1f) *
+                                                bandGains.lastIndex).roundToInt()
+                                            dragDistance = 0f
+                                            selectBand(index)
+                                            graphGain = bandGains[index].gain
+                                            hapticView.performDolbySelectionHaptic()
+                                        },
+                                        onDrag = { change, movement ->
+                                            val edge = 14.dp.toPx()
+                                            val height = (size.height - 2 * edge).coerceAtLeast(1f)
+                                            dragDistance += movement.y
+                                            graphGain = (bandGains[index].gain - 200f * dragDistance / height)
+                                                .roundToInt().coerceIn(-100, 100)
+                                            change.consume()
+                                        },
+                                        onDragEnd = {
+                                            graphGain?.takeIf { it != bandGains[index].gain }?.let {
+                                                if (viewModel.activeProfile.value == profile &&
+                                                    viewModel.tuningRevision.value == revision
+                                                ) viewModel.setGain(index, it, proMode)
+                                            }
+                                            graphGain = null
+                                        },
+                                        onDragCancel = { graphGain = null },
+                                    )
+                                } finally {
+                                    graphGain = null
+                                }
                             }
                             .pointerInput(bandGains, proMode, selected) {
                                 detectTapGestures { tap ->
@@ -373,7 +414,7 @@ fun EqualizerBands(viewModel: EqualizerViewModel) {
             }
             key(proMode, selected) {
                 DolbySlider(
-                    value = sliderPosition,
+                    value = displayedGain,
                     onValueChange = { sliderPosition = it },
                     onValueChangeFinished = {
                         viewModel.setGain(selected, (sliderPosition * 100f).toInt(), inProMode = proMode)
@@ -381,7 +422,7 @@ fun EqualizerBands(viewModel: EqualizerViewModel) {
                     valueRange = -1f..1f,
                     modifier = Modifier.fillMaxWidth().semantics {
                         contentDescription = gainDescription
-                        stateDescription = formatGain(sliderPosition)
+                        stateDescription = formatGain(displayedGain)
                     },
                 )
             }

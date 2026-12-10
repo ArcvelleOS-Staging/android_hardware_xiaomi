@@ -25,7 +25,7 @@
     <string name="dolby_eq_pro">Pro</string>
     <string name="dolby_eq_pro_active">Pro mode</string>
     <string name="dolby_eq_normal_mode">Normal mode</string>
-    <string name="dolby_eq_pro_scroll">Swipe the graph to see all bands.</string>
+    <string name="dolby_eq_pro_scroll">Swipe the graph to see all bands. Hold and drag to adjust gain.</string>
     <string name="dolby_advanced_help_title">Tune each profile</string>
     <string name="dolby_advanced_help_message">Advanced opens on your Home profile (Dynamic by default). Use Tune profile to edit another profile without switching playback. Apps assigned to a profile use its saved tuning.\n\nDynamic is tuned by Dolby. Leave it at its defaults for the intended Dynamic sound. Reset profiles on Home restores device defaults.</string>
     <string name="dolby_profile_context">%1$s profile</string>
@@ -100,7 +100,7 @@
     <string name="dolby_eq_min_gain">−10 dB</string>
     <string name="dolby_eq_neutral_gain">0 dB</string>
     <string name="dolby_eq_max_gain">+10 dB</string>
-    <string name="dolby_eq_curve_description">Select a band, then adjust its level.</string>
+    <string name="dolby_eq_curve_description">Select a band, then adjust its level. Hold and drag to adjust gain.</string>
     <string name="dolby_eq_band_gain">Gain for %1$s</string>
     <string name="dolby_eq_selected_band">Selected band: %1$s</string>
     <string name="dolby_eq_select_band">Select %1$s band</string>
