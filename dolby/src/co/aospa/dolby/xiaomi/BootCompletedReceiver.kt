@@ -31,8 +31,9 @@ class BootCompletedReceiver : BroadcastReceiver() {
                 }
                 Intent.ACTION_BOOT_COMPLETED -> {
                     val controller = DolbyController.getInstance(context)
+                    controller.onUserUnlocked()
                     val appProfiles = AppProfileManager(context)
-                    if (controller.dsOn && appProfiles.isEnabled && appProfiles.hasUsageAccess()) {
+                    if (appProfiles.isEnabled && appProfiles.hasUsageAccess() && controller.dsOn) {
                         DolbyAppProfileService.start(context)
                     }
                 }

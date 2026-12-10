@@ -25,7 +25,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 internal data class ProfileSettings(
-    val bass: Boolean,
     val volume: Boolean,
     val dialogue: Boolean,
     val hpVirtualizer: Boolean,
@@ -280,15 +279,22 @@ internal class DolbyController private constructor(
         }
         val ceContext = context.createCredentialProtectedStorageContext()
         val cePrefs = ceContext.getSharedPreferences(PREF_PRESETS, Context.MODE_PRIVATE)
-        if (cePrefs.all.isEmpty()) {
-            dlog(TAG, "no presets to migrate")
-            return
+        val legacy = cePrefs.all
+        if (legacy.isEmpty()) return
+        val destination = context.getSharedPreferences(PREF_PRESETS, Context.MODE_PRIVATE)
+        val existing = destination.all.keys.toMutableSet()
+        val editor = destination.edit()
+        for ((name, curve) in legacy) {
+            if (curve is String && existing.none { it.equals(name, ignoreCase = true) }) {
+                editor.putString(name, curve)
+                existing.add(name)
+            }
         }
-        if (context.moveSharedPreferencesFrom(ceContext, PREF_PRESETS)) {
+        // Commit the merge before recording completion so an interrupted migration can retry.
+        if (editor.commit()) {
             prefs.edit().putBoolean(PREF_KEY_PRESETS_MIGRATED, true).apply()
-            dlog(TAG, "presets migrated successfully")
         } else {
-            Log.w(TAG, "failed to migrate presets")
+            Log.w(TAG, "Failed to migrate presets")
         }
     }
 
@@ -517,8 +523,8 @@ internal class DolbyController private constructor(
 
     internal fun readProfileSettings(profile: Int): ProfileSettings = withEffect { effect ->
         ProfileSettings(
-            bass = effect.getDapParameterBool(DsParam.BASS_ENHANCER_ENABLE, profile),
-            volume = effect.getDapParameterBool(DsParam.VOLUME_LEVELER_ENABLE, profile),
+            volume = volumeLevelerSupported &&
+                effect.getDapParameterBool(DsParam.VOLUME_LEVELER_ENABLE, profile),
             dialogue = effect.getDapParameterBool(DsParam.DIALOGUE_ENHANCER_ENABLE, profile),
             hpVirtualizer = effect.getDapParameterBool(DsParam.HEADPHONE_VIRTUALIZER, profile),
             spkVirtualizer = effect.getDapParameterBool(DsParam.SPEAKER_VIRTUALIZER, profile),

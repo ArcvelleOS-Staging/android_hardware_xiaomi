@@ -124,7 +124,7 @@ internal object PresetFileTransfer {
                 }
             })
         }
-        context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { writer ->
+        context.contentResolver.openOutputStream(uri, "wt")?.bufferedWriter()?.use { writer ->
             writer.write(json.toString(2))
         } ?: throw IllegalArgumentException("Unable to create preset file")
     }

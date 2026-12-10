@@ -190,12 +190,12 @@ internal fun DolbyComposeScreen(
         loadedSettingsKey = null
         failedSettingsKey = null
         try {
-            val settings = withContext(Dispatchers.IO) { controller.readProfileSettings(targetProfile) }
+            val bassEnabled = withContext(Dispatchers.IO) { controller.getBassEnhancerEnabled(targetProfile) }
             if (controller.activeProfile.value != targetProfile ||
                 controller.settingsRevision.value != targetRevision ||
                 controller.effectGeneration.value != targetGeneration
             ) return@LaunchedEffect
-            bass = settings.bass
+            bass = bassEnabled
             loadedSettingsKey = settingsKey
         } catch (exception: CancellationException) {
             throw exception

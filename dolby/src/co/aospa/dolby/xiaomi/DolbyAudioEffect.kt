@@ -51,7 +51,7 @@ class DolbyAudioEffect(
     private fun getIntParam(param: Int): Int {
         val buf = ByteArray(12)
         int32ToByteArray(param, buf, 0)
-        checkStatus(getParameter(EFFECT_PARAM_CPDP_VALUES + param, buf))
+        checkReplySize(getParameter(EFFECT_PARAM_CPDP_VALUES + param, buf), Int.SIZE_BYTES)
         return byteArrayToInt32(buf).also {
             dlog(TAG, "getIntParam($param): $it")
         }
@@ -85,7 +85,7 @@ class DolbyAudioEffect(
         val length = param.length
         val buf = ByteArray((length + 2) * 4)
         val p = (param.id shl 16) + (profile shl 8) + EFFECT_PARAM_GET_PROFILE_PARAMETER
-        checkStatus(getParameter(p, buf))
+        checkReplySize(getParameter(p, buf), length * Int.SIZE_BYTES)
         return byteArrayToInt32Array(buf, length)
     }
 
@@ -94,6 +94,11 @@ class DolbyAudioEffect(
 
     fun getDapParameterInt(param: DsParam, profile: Int = this.profile): Int =
         getDapParameter(param, profile)[0]
+
+    private fun checkReplySize(received: Int, required: Int) {
+        checkStatus(received)
+        check(received >= required) { "Incomplete Dolby reply: $received of $required bytes" }
+    }
 
     companion object {
         private const val TAG = "DolbyAudioEffect"
