@@ -299,12 +299,43 @@ class EqualizerViewModel(
 
     internal val tuningRevision = repository.settingsRevisionFlow
 
-    internal fun captureCurve(profile: Int, revision: Long): List<BandGain>? {
+    internal data class Comparison(val revision: Long, val bands: List<BandGain>)
+    private val _comparisons = MutableStateFlow<Map<Int, Comparison>>(emptyMap())
+    internal val comparisons = _comparisons.asStateFlow()
+
+    internal fun rememberReference(profile: Int, revision: Long) {
+        val bands = captureCurve(profile, revision) ?: return
+        _comparisons.value = _comparisons.value.filterValues { it.revision == revision } +
+            (profile to Comparison(revision, bands))
+    }
+
+    internal fun clearReference(profile: Int) {
+        _comparisons.value = _comparisons.value - profile
+    }
+
+    internal fun swapReference(profile: Int, revision: Long) {
+        val reference = _comparisons.value[profile]?.takeIf { it.revision == revision } ?: return
+        val current = captureCurve(profile, revision) ?: return
+        if (applyTuning(reference.bands, profile, revision)) {
+            _comparisons.value = _comparisons.value + (profile to Comparison(revision, current))
+        }
+    }
+
+    internal fun matchReferenceBand(profile: Int, revision: Long, nativeIndex: Int) {
+        val reference = _comparisons.value[profile]?.takeIf { it.revision == revision } ?: return
+        val current = captureCurve(profile, revision) ?: return
+        val target = reference.bands.getOrNull(nativeIndex) ?: return
+        if (current[nativeIndex] == target) return
+        applyTuning(current.mapIndexed { i, band -> if (i == nativeIndex) target.copy() else band },
+            profile, revision)
+    }
+
+    private fun captureCurve(profile: Int, revision: Long): List<BandGain>? {
         if (!canEdit() || currentProfile != profile || loadedRevision != revision) return null
         return _preset.value.bandGains.takeIf(EqualizerCurve::isEditable)?.let(EqualizerCurve::toNative)
     }
 
-    internal fun applyTuning(bands: List<BandGain>, profile: Int, revision: Long): Boolean {
+    private fun applyTuning(bands: List<BandGain>, profile: Int, revision: Long): Boolean {
         if (!canEdit() || currentProfile != profile || loadedRevision != revision ||
             !EqualizerCurve.isEditable(bands)
         ) return false

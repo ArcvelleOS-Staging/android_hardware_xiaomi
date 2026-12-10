@@ -177,4 +177,5 @@
     <string name="dolby_eq_swap">Swap A/B</string>
     <string name="dolby_eq_clear_reference">Clear reference</string>
     <string name="dolby_eq_compare_gain">%1$s: %2$s vs. dashed reference</string>
+    <string name="dolby_eq_match_band">Match %1$s to reference</string>
 </resources>

@@ -72,7 +72,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.times
 import co.aospa.dolby.xiaomi.R
-import co.aospa.dolby.xiaomi.geq.data.BandGain
 import co.aospa.dolby.xiaomi.geq.data.ToneAdjustment
 import co.aospa.dolby.xiaomi.geq.data.EqualizerCurve
 import co.aospa.dolby.xiaomi.DolbySlider
@@ -87,7 +86,8 @@ fun EqualizerBands(viewModel: EqualizerViewModel) {
     val proMode by viewModel.proMode.collectAsState()
     val profile by viewModel.activeProfile.collectAsState()
     val revision by viewModel.tuningRevision.collectAsState()
-    var reference by remember(profile, revision) { mutableStateOf<List<BandGain>?>(null) }
+    val comparisons by viewModel.comparisons.collectAsState()
+    val reference = comparisons[profile]?.takeIf { it.revision == revision }?.bands
     val referenceBands = remember(reference, proMode) {
         reference?.let { if (proMode) it else EqualizerCurve.toStandard(it) }
     }
@@ -206,14 +206,24 @@ fun EqualizerBands(viewModel: EqualizerViewModel) {
                             })
                         }
                         DropdownMenuItem(enabled = editable, text = { Text(stringResource(R.string.dolby_eq_capture)) }, onClick = {
-                            viewModel.captureCurve(profile, revision)?.let { reference = it }
+                            viewModel.rememberReference(profile, revision)
                             toolsOpen = false
                         })
                         if (reference != null) {
                             DropdownMenuItem(
+                                enabled = editable && referenceBands?.getOrNull(selected)?.gain != selectedBand.gain,
+                                text = { Text(stringResource(R.string.dolby_eq_match_band,
+                                    formatFrequency(displayedFrequencies[selected]))) },
+                                onClick = {
+                                    viewModel.matchReferenceBand(profile, revision,
+                                        if (proMode) selected else selected * 2)
+                                    toolsOpen = false
+                                },
+                            )
+                            DropdownMenuItem(
                                 text = { Text(stringResource(R.string.dolby_eq_clear_reference)) },
                                 onClick = {
-                                    reference = null
+                                    viewModel.clearReference(profile)
                                     toolsOpen = false
                                 },
                             )
@@ -222,13 +232,7 @@ fun EqualizerBands(viewModel: EqualizerViewModel) {
                 }
                 if (reference != null) {
                     TextButton(enabled = editable && EqualizerCurve.toNative(preset.bandGains) != reference,
-                        onClick = {
-                            val before = viewModel.captureCurve(profile, revision)
-                            val comparison = reference
-                            if (before != null && comparison != null &&
-                                viewModel.applyTuning(comparison, profile, revision)
-                            ) reference = before
-                        }) { Text(stringResource(R.string.dolby_eq_swap)) }
+                        onClick = { viewModel.swapReference(profile, revision) }) { Text(stringResource(R.string.dolby_eq_swap)) }
                 }
             }
             referenceBands?.getOrNull(selected)?.let { comparison ->
