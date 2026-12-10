@@ -186,7 +186,7 @@ fun EqualizerBands(viewModel: EqualizerViewModel) {
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Box {
-                    TextButton(onClick = { toolsOpen = true }, enabled = editable) {
+                    TextButton(onClick = { toolsOpen = true }, enabled = editable || reference != null) {
                         Text(stringResource(R.string.dolby_eq_tone_tools))
                     }
                     DropdownMenu(expanded = toolsOpen, onDismissRequest = { toolsOpen = false }) {
@@ -197,15 +197,24 @@ fun EqualizerBands(viewModel: EqualizerViewModel) {
                                 ToneAdjustment.SOFT_HIGHS -> R.string.dolby_eq_soft_highs
                                 ToneAdjustment.HEADROOM -> R.string.dolby_eq_headroom
                             }
-                            DropdownMenuItem(text = { Text(stringResource(label)) }, onClick = {
+                            DropdownMenuItem(enabled = editable, text = { Text(stringResource(label)) }, onClick = {
                                 toolsOpen = false
                                 viewModel.adjustTone(tool, profile, revision)
                             })
                         }
-                        DropdownMenuItem(text = { Text(stringResource(R.string.dolby_eq_capture)) }, onClick = {
+                        DropdownMenuItem(enabled = editable, text = { Text(stringResource(R.string.dolby_eq_capture)) }, onClick = {
                             viewModel.captureCurve(profile, revision)?.let { reference = it }
                             toolsOpen = false
                         })
+                        if (reference != null) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.dolby_eq_clear_reference)) },
+                                onClick = {
+                                    reference = null
+                                    toolsOpen = false
+                                },
+                            )
+                        }
                     }
                 }
                 if (reference != null) {
@@ -219,8 +228,13 @@ fun EqualizerBands(viewModel: EqualizerViewModel) {
                         }) { Text(stringResource(R.string.dolby_eq_swap)) }
                 }
             }
-            if (reference != null) {
-                Text(stringResource(R.string.dolby_eq_reference_line), style = MaterialTheme.typography.bodySmall)
+            referenceBands?.getOrNull(selected)?.let { comparison ->
+                val delta = sliderPosition - comparison.gain / 100f
+                Text(
+                    stringResource(R.string.dolby_eq_compare_gain,
+                        formatFrequency(displayedFrequencies[selected]), formatGain(delta)),
+                    style = MaterialTheme.typography.bodySmall,
+                )
             }
 
             BoxWithConstraints(Modifier.fillMaxWidth()) {
