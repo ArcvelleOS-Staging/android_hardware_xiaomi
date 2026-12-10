@@ -196,6 +196,8 @@ fun EqualizerBands(viewModel: EqualizerViewModel) {
                         ToneAdjustment.values().forEach { tool ->
                             val label = when (tool) {
                                 ToneAdjustment.KICK -> R.string.dolby_eq_kick
+                                ToneAdjustment.LOW_MID_CUT -> R.string.dolby_eq_low_mid_cut
+                                ToneAdjustment.TREBLE_LIFT -> R.string.dolby_eq_treble_lift
                                 ToneAdjustment.VOICE -> R.string.dolby_eq_voice
                                 ToneAdjustment.SOFT_HIGHS -> R.string.dolby_eq_soft_highs
                                 ToneAdjustment.HEADROOM -> R.string.dolby_eq_headroom
