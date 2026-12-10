@@ -168,4 +168,12 @@
     <string name="dolby_warm">Warm</string>
     <string name="dolby_detailed">Detailed</string>
 
+    <string name="dolby_eq_tone_tools">Tone tools</string>
+    <string name="dolby_eq_kick">Add kick punch</string>
+    <string name="dolby_eq_voice">Lift vocal presence</string>
+    <string name="dolby_eq_soft_highs">Soften highs</string>
+    <string name="dolby_eq_headroom">Lower EQ peak to 0 dB</string>
+    <string name="dolby_eq_capture">Capture reference curve</string>
+    <string name="dolby_eq_swap">Swap A/B</string>
+    <string name="dolby_eq_reference_line">Dashed line: comparison curve</string>
 </resources>

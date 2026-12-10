@@ -26,6 +26,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Card
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -35,6 +38,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -67,6 +71,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.times
 import co.aospa.dolby.xiaomi.R
+import co.aospa.dolby.xiaomi.geq.data.BandGain
+import co.aospa.dolby.xiaomi.geq.data.ToneAdjustment
 import co.aospa.dolby.xiaomi.geq.data.EqualizerCurve
 import co.aospa.dolby.xiaomi.DolbySlider
 import co.aospa.dolby.xiaomi.performDolbySelectionHaptic
@@ -78,6 +84,14 @@ fun EqualizerBands(viewModel: EqualizerViewModel) {
     val hapticView = LocalView.current
     val preset by viewModel.preset.collectAsState()
     val proMode by viewModel.proMode.collectAsState()
+    val profile by viewModel.activeProfile.collectAsState()
+    val revision by viewModel.tuningRevision.collectAsState()
+    var reference by remember(profile, revision) { mutableStateOf<List<BandGain>?>(null) }
+    val referenceBands = remember(reference, proMode) {
+        reference?.let { if (proMode) it else EqualizerCurve.toStandard(it) }
+    }
+    var toolsOpen by remember(profile, revision) { mutableStateOf(false) }
+    val editable = EqualizerCurve.isEditable(preset.bandGains)
     val bandGains = remember(preset, proMode) {
         val nativeGains = EqualizerCurve.toNative(preset.bandGains)
         if (proMode) nativeGains else EqualizerCurve.toStandard(nativeGains)
@@ -170,6 +184,45 @@ fun EqualizerBands(viewModel: EqualizerViewModel) {
                 }
             }
 
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Box {
+                    TextButton(onClick = { toolsOpen = true }, enabled = editable) {
+                        Text(stringResource(R.string.dolby_eq_tone_tools))
+                    }
+                    DropdownMenu(expanded = toolsOpen, onDismissRequest = { toolsOpen = false }) {
+                        ToneAdjustment.values().forEach { tool ->
+                            val label = when (tool) {
+                                ToneAdjustment.KICK -> R.string.dolby_eq_kick
+                                ToneAdjustment.VOICE -> R.string.dolby_eq_voice
+                                ToneAdjustment.SOFT_HIGHS -> R.string.dolby_eq_soft_highs
+                                ToneAdjustment.HEADROOM -> R.string.dolby_eq_headroom
+                            }
+                            DropdownMenuItem(text = { Text(stringResource(label)) }, onClick = {
+                                toolsOpen = false
+                                viewModel.adjustTone(tool, profile, revision)
+                            })
+                        }
+                        DropdownMenuItem(text = { Text(stringResource(R.string.dolby_eq_capture)) }, onClick = {
+                            viewModel.captureCurve(profile, revision)?.let { reference = it }
+                            toolsOpen = false
+                        })
+                    }
+                }
+                if (reference != null) {
+                    TextButton(enabled = editable && EqualizerCurve.toNative(preset.bandGains) != reference,
+                        onClick = {
+                            val before = viewModel.captureCurve(profile, revision)
+                            val comparison = reference
+                            if (before != null && comparison != null &&
+                                viewModel.applyTuning(comparison, profile, revision)
+                            ) reference = before
+                        }) { Text(stringResource(R.string.dolby_eq_swap)) }
+                }
+            }
+            if (reference != null) {
+                Text(stringResource(R.string.dolby_eq_reference_line), style = MaterialTheme.typography.bodySmall)
+            }
+
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val density = LocalDensity.current
                 val graphViewportWidth = maxWidth
@@ -238,6 +291,15 @@ fun EqualizerBands(viewModel: EqualizerViewModel) {
                             drawLine(grid, Offset(x, top), Offset(x, bottom), 1.dp.toPx())
                         }
 
+                        val dash = androidx.compose.ui.graphics.PathEffect.dashPathEffect(
+                            floatArrayOf(6.dp.toPx(), 4.dp.toPx())
+                        )
+                        referenceBands?.zipWithNext()?.forEachIndexed { index, (a, b) ->
+                            drawLine(outline, Offset(edge + index * xStep, centerY - a.gain / 100f * halfRange),
+                                Offset(edge + (index + 1) * xStep, centerY - b.gain / 100f * halfRange),
+                                strokeWidth = 1.5.dp.toPx(),
+                                pathEffect = dash)
+                        }
                         val points = responseGains.mapIndexed { index, gain ->
                             Offset(edge + index * xStep, centerY - gain.coerceIn(-1f, 1f) * halfRange)
                         }

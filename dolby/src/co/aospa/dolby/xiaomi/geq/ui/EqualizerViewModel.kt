@@ -21,6 +21,7 @@ import co.aospa.dolby.xiaomi.geq.data.BandGain
 import co.aospa.dolby.xiaomi.geq.data.EqualizerRepository
 import co.aospa.dolby.xiaomi.geq.data.EqualizerCurve
 import co.aospa.dolby.xiaomi.geq.data.Preset
+import co.aospa.dolby.xiaomi.geq.data.ToneAdjustment
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -294,6 +295,29 @@ class EqualizerViewModel(
     fun setPreset(preset: Preset) {
         dlog(TAG, "setPreset($preset)")
         applyPreset(preset, explicitSelection = true)
+    }
+
+    internal val tuningRevision = repository.settingsRevisionFlow
+
+    internal fun captureCurve(profile: Int, revision: Long): List<BandGain>? {
+        if (!canEdit() || currentProfile != profile || loadedRevision != revision) return null
+        return _preset.value.bandGains.takeIf(EqualizerCurve::isEditable)?.let(EqualizerCurve::toNative)
+    }
+
+    internal fun applyTuning(bands: List<BandGain>, profile: Int, revision: Long): Boolean {
+        if (!canEdit() || currentProfile != profile || loadedRevision != revision ||
+            !EqualizerCurve.isEditable(bands)
+        ) return false
+        // Audition on an unnamed curve so the user's saved preset remains available.
+        applyPreset(Preset(bandGains = bands, isMutated = true))
+        return true
+    }
+
+    internal fun adjustTone(tool: ToneAdjustment, profile: Int, revision: Long) {
+        val current = _preset.value.bandGains
+        if (!EqualizerCurve.isEditable(current)) return
+        val adjusted = tool.apply(current)
+        if (adjusted != EqualizerCurve.toNative(current)) applyTuning(adjusted, profile, revision)
     }
 
     fun setGain(index: Int, gain: Int, inProMode: Boolean) {
