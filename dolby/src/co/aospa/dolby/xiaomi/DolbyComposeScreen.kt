@@ -119,7 +119,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.preference.PreferenceManager
 import kotlin.math.roundToInt
 import kotlin.math.abs
 import kotlinx.coroutines.launch
@@ -131,7 +130,6 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.runtime.snapshotFlow
 import co.aospa.dolby.xiaomi.DolbyConstants.Companion.PREF_BASS
-import co.aospa.dolby.xiaomi.DolbyConstants.Companion.PREF_PROFILE
 import co.aospa.dolby.xiaomi.geq.ui.EqualizerScreen
 import co.aospa.dolby.xiaomi.geq.ui.EqualizerModeControl
 import co.aospa.dolby.xiaomi.geq.ui.EqualizerViewModel
@@ -157,6 +155,9 @@ internal fun DolbyComposeScreen(
     var bottomBarHeightPx by remember { mutableIntStateOf(0) }
     val hapticView = LocalView.current
     var showReset by remember { mutableStateOf(false) }
+    var showDeviceProfiles by rememberSaveable { mutableStateOf(false) }
+    val homeProfile by controller.homeProfile.collectAsState()
+    val outputs by controller.deviceProfiles.assignments.collectAsState()
     var showAppProfiles by remember { mutableStateOf(false) }
     val enabled by controller.enabled.collectAsState()
     val profile by controller.activeProfile.collectAsState()
@@ -269,6 +270,9 @@ internal fun DolbyComposeScreen(
                             DolbyDestination.HOME -> HomePage(
                                 enabled = enabled,
                                 profile = profile,
+                                homeProfile = homeProfile,
+                                outputName = outputs.firstOrNull { it.current }?.output?.name,
+                                onDeviceProfilesClick = { showDeviceProfiles = true },
                                 bass = bass,
                                 settingsLoaded = settingsLoaded,
                                 settingsLoadError = settingsLoadError,
@@ -287,8 +291,6 @@ internal fun DolbyComposeScreen(
                                 onProfileSelected = { selected ->
                                     applySetting {
                                         controller.profile = selected
-                                        PreferenceManager.getDefaultSharedPreferences(context).edit()
-                                            .putString(PREF_PROFILE, selected.toString()).apply()
                                     }
                                 },
                                 onBassChange = { value ->
@@ -368,6 +370,9 @@ internal fun DolbyComposeScreen(
         )
     }
 
+    if (showDeviceProfiles) {
+        DeviceProfileDialog(controller) { showDeviceProfiles = false }
+    }
     if (showAppProfiles) {
         AppProfileSheet(context = context, onDismiss = { showAppProfiles = false })
     }
@@ -519,6 +524,9 @@ private fun BottomBarItem(
 
 @Composable
 private fun HomePage(
+    outputName: String?,
+    homeProfile: Int,
+    onDeviceProfilesClick: () -> Unit,
     enabled: Boolean,
     profile: Int,
     bass: Boolean,
@@ -531,6 +539,8 @@ private fun HomePage(
     onBassChange: (Boolean) -> Unit,
 ) {
     val hapticView = LocalView.current
+    val index = stringArrayResource(R.array.dolby_profile_values).indexOf(profile.toString())
+    val activeName = stringArrayResource(R.array.dolby_profile_entries).getOrNull(index)
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 12.dp),
@@ -538,7 +548,8 @@ private fun HomePage(
     ) {
         Card(
             shape = MaterialTheme.shapes.extraLarge,
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+            colors = CardDefaults.cardColors(containerColor = if (enabled)
+                MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow),
         ) {
             Row(
                 Modifier.fillMaxWidth().toggleable(
@@ -582,10 +593,13 @@ private fun HomePage(
                         style = MaterialTheme.typography.titleMedium,
                     )
                     Text(
-                        stringResource(
-                            if (enabled) R.string.dolby_enabled_summary
-                            else R.string.dolby_powered_off_summary,
-                        ),
+                        when {
+                            !enabled -> stringResource(R.string.dolby_powered_off_summary)
+                            activeName != null && outputName != null ->
+                                stringResource(R.string.dolby_output_and_profile, outputName, activeName)
+                            activeName != null -> stringResource(R.string.dolby_profile_in_use, activeName)
+                            else -> stringResource(R.string.dolby_enabled_summary)
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -597,43 +611,23 @@ private fun HomePage(
             }
         }
         if (enabled) {
-            ProfilePicker(profile = profile, onSelected = onProfileSelected)
+            ProfilePicker(profile = homeProfile, onSelected = onProfileSelected)
             Card(
-                modifier = Modifier.fillMaxWidth().clickable {
-                    hapticView.performDolbySelectionHaptic()
-                    onAppProfilesClick()
-                },
+                modifier = Modifier.fillMaxWidth(),
                 shape = MaterialTheme.shapes.extraLarge,
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
             ) {
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    Surface(
-                        modifier = Modifier.height(38.dp).width(38.dp),
-                        shape = RoundedCornerShape(13.dp),
-                        color = MaterialTheme.colorScheme.secondaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_app_profiles_24),
-                                contentDescription = null,
-                                modifier = Modifier.padding(8.dp).fillMaxSize(),
-                            )
-                        }
-                    }
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(stringResource(R.string.dolby_app_profiles), style = MaterialTheme.typography.titleMedium)
-                        Text(stringResource(R.string.dolby_app_profiles_card_summary),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    Text("›", style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+                ProfileAssignmentRow(
+                    R.drawable.ic_dolby_spatial_audio, stringResource(R.string.dolby_device_profiles),
+                    outputName?.let { stringResource(R.string.dolby_device_current, it) }
+                        ?: stringResource(R.string.dolby_device_card_summary),
+                    onDeviceProfilesClick,
+                )
+                androidx.compose.material3.HorizontalDivider(Modifier.padding(horizontal = 18.dp))
+                ProfileAssignmentRow(
+                    R.drawable.ic_app_profiles_24, stringResource(R.string.dolby_app_profiles),
+                    stringResource(R.string.dolby_app_profiles_card_summary), onAppProfilesClick,
+                )
             }
             Text(stringResource(R.string.dolby_category_settings),
                 style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp),
@@ -654,6 +648,28 @@ private fun HomePage(
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+    }
+}
+
+@Composable
+private fun ProfileAssignmentRow(icon: Int, title: String, summary: String, onClick: () -> Unit) {
+    val view = LocalView.current
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable {
+            view.performDolbySelectionHaptic()
+            onClick()
+        }.padding(horizontal = 18.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Icon(painterResource(icon), null, tint = MaterialTheme.colorScheme.primary)
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(summary, style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Text("›", style = MaterialTheme.typography.headlineSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

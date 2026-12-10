@@ -59,8 +59,6 @@ class DolbyControlProvider : ContentProvider() {
                     controller.setDsOnAndPersist(true)
                     updateAppProfileService(true)
                     controller.profile = selected
-                    PreferenceManager.getDefaultSharedPreferences(requireNotNull(context))
-                        .edit().putString(PREF_PROFILE, selected.toString()).apply()
                     notifyChanged()
                     state()
                 }
