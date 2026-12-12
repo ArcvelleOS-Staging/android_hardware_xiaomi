@@ -79,6 +79,7 @@ internal fun AppProfileSheet(context: Context, onDismiss: () -> Unit) {
     var showUsageAccessPrompt by remember { mutableStateOf(false) }
     var showMonitoringConsent by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
+    var gameProfile by remember { mutableStateOf(manager.gameProfile) }
     var assignments by remember { mutableStateOf(manager.assignments()) }
     val apps by produceState<List<DolbyApp>?>(null, manager) {
         value = withContext(Dispatchers.IO) { manager.installedApps() }
@@ -224,6 +225,22 @@ internal fun AppProfileSheet(context: Context, onDismiss: () -> Unit) {
                     )
                 }
             }
+            if (query.isBlank()) {
+                item(key = "games:default") {
+                    AppProfileRow(
+                        app = null,
+                        selected = gameProfile,
+                        profileNames = profileNames,
+                        profileValues = profileValues,
+                        onSelect = { profile ->
+                            hapticView.performDolbySelectionHaptic()
+                            manager.gameProfile = profile
+                            gameProfile = profile
+                            if (monitoring && usageAccess) DolbyAppProfileService.start(context)
+                        },
+                    )
+                }
+            }
             if (apps == null) {
                 item {
                     Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
@@ -241,11 +258,10 @@ internal fun AppProfileSheet(context: Context, onDismiss: () -> Unit) {
                 }
             }
             items(filteredApps, key = { it.packageName }) { app ->
-                val selected = assignments[app.packageName] ?: AppProfileManager.NO_ASSIGNMENT
                 AppProfileRow(
                     app = app,
-                    profileLabel = profileNames.getOrNull(profileValues.indexOf(selected.toString()))
-                        ?: stringResource(R.string.dolby_app_profiles_follow_default),
+                    selected = assignments[app.packageName],
+                    inherited = if (app.isGame) gameProfile else null,
                     profileNames = profileNames,
                     profileValues = profileValues,
                     onSelect = { profile ->
@@ -317,19 +333,27 @@ internal fun AppProfileSheet(context: Context, onDismiss: () -> Unit) {
 
 @Composable
 private fun AppProfileRow(
-    app: DolbyApp,
-    profileLabel: String,
+    app: DolbyApp?,
+    selected: Int?,
+    inherited: Int? = null,
     profileNames: Array<String>,
     profileValues: Array<String>,
     onSelect: (Int?) -> Unit,
 ) {
+    val inheritedName = profileNames.getOrNull(profileValues.indexOf(inherited.toString()))
+    val defaultLabel = if (inheritedName == null) {
+        stringResource(R.string.dolby_app_profiles_follow_default)
+    } else {
+        stringResource(R.string.dolby_game_inherited, inheritedName)
+    }
+    val profileLabel = profileNames.getOrNull(profileValues.indexOf(selected.toString())) ?: defaultLabel
     var expanded by remember { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        AndroidView(
+        if (app != null) AndroidView(
             factory = { viewContext ->
                 ImageView(viewContext).apply {
                     scaleType = ImageView.ScaleType.CENTER_INSIDE
@@ -341,7 +365,7 @@ private fun AppProfileRow(
             update = { it.setImageDrawable(app.icon) },
         )
         Column(Modifier.weight(1f)) {
-            Text(app.label, style = MaterialTheme.typography.bodyLarge, maxLines = 2,
+            Text(app?.label ?: stringResource(R.string.dolby_game_default), style = MaterialTheme.typography.bodyLarge, maxLines = 2,
                 overflow = TextOverflow.Ellipsis)
         }
         Box(Modifier.widthIn(max = 168.dp)) {
@@ -369,8 +393,8 @@ private fun AppProfileRow(
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             ) {
                 DropdownMenuItem(
-                    text = { Text(stringResource(R.string.dolby_app_profiles_follow_default)) },
-                    trailingIcon = if (profileLabel == stringResource(R.string.dolby_app_profiles_follow_default)) {
+                    text = { Text(defaultLabel) },
+                    trailingIcon = if (selected == null) {
                         { Icon(Icons.Default.Check, contentDescription = null) }
                     } else null,
                     onClick = { expanded = false; onSelect(null) },
@@ -378,7 +402,7 @@ private fun AppProfileRow(
                 profileNames.forEachIndexed { index, name ->
                     DropdownMenuItem(
                         text = { Text(name) },
-                        trailingIcon = if (name == profileLabel) {
+                        trailingIcon = if (profileValues.getOrNull(index) == selected?.toString()) {
                             { Icon(Icons.Default.Check, contentDescription = null) }
                         } else null,
                         onClick = {

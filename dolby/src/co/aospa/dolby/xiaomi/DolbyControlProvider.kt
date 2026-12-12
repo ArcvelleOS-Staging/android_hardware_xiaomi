@@ -65,7 +65,7 @@ class DolbyControlProvider : ContentProvider() {
                     state()
                 }
                 GET_APP_PROFILE -> appProfile(arg)
-                SET_APP_PROFILE -> {
+                SET_APP_PROFILE, SET_GAME_PROFILE -> {
                     val packageName = arg?.takeIf(String::isNotBlank)
                         ?: throw IllegalArgumentException("Missing package name")
                     val selected = extras?.getInt(KEY_PROFILE, Int.MIN_VALUE)
@@ -73,8 +73,12 @@ class DolbyControlProvider : ContentProvider() {
                     require(selected == AppProfileManager.NO_ASSIGNMENT || selected in validProfiles) {
                         "Unsupported Dolby profile: $selected"
                     }
-                    profiles.setProfile(packageName,
-                        selected.takeUnless { it == AppProfileManager.NO_ASSIGNMENT })
+                    val value = selected.takeUnless { it == AppProfileManager.NO_ASSIGNMENT }
+                    if (method == SET_GAME_PROFILE) {
+                        profiles.gameProfile = value
+                    } else {
+                        profiles.setProfile(packageName, value)
+                    }
                     if (controller.enabled.value) updateAppProfileService(true)
                     notifyChanged()
                     appProfile(packageName)
@@ -107,6 +111,8 @@ class DolbyControlProvider : ContentProvider() {
             ?: throw IllegalArgumentException("Missing package name")
         putBoolean(KEY_SUCCESS, true)
         putInt(KEY_PROFILE, profiles.profileFor(name) ?: AppProfileManager.NO_ASSIGNMENT)
+        putInt(KEY_GAME_PROFILE, profiles.gameProfile ?: AppProfileManager.NO_ASSIGNMENT)
+        putBoolean(KEY_IS_GAME, profiles.isGame(name))
         putBoolean(KEY_APP_PROFILES_ENABLED, profiles.isEnabled && profiles.hasUsageAccess())
     }
 
@@ -139,6 +145,9 @@ class DolbyControlProvider : ContentProvider() {
         private const val SET_PROFILE = "set_profile"
         private const val GET_APP_PROFILE = "get_app_profile"
         private const val SET_APP_PROFILE = "set_app_profile"
+        private const val SET_GAME_PROFILE = "set_game_profile"
+        private const val KEY_GAME_PROFILE = "game_profile"
+        private const val KEY_IS_GAME = "is_game"
         private const val KEY_SUCCESS = "success"
         private const val KEY_ERROR = "error"
         private const val KEY_READY = "ready"

@@ -23,6 +23,8 @@ internal class DolbyAppProfileService : Service() {
     private lateinit var controller: DolbyController
     private var lastForegroundPackage: String? = null
     private var lastAppliedProfile: Int? = null
+    private var classifiedPackage: String? = null
+    private var classifiedAsGame = false
     private var taskListenerRegistered = false
     @Volatile
     private var destroyed = false
@@ -95,7 +97,18 @@ internal class DolbyAppProfileService : Service() {
     }
 
     private fun applyForPackage(packageName: String?) {
-        val assignment = packageName?.let(manager::profileFor)
+        // Only query PackageManager for an unassigned app with a games default.
+        // Do not repeat the binder call on every monitor tick.
+        if (packageName != classifiedPackage) classifiedPackage = null
+        val assignment = packageName?.let { name ->
+            manager.profileFor(name) ?: manager.gameProfile?.takeIf {
+                if (classifiedPackage != name) {
+                    classifiedAsGame = manager.isGame(name)
+                    classifiedPackage = name
+                }
+                classifiedAsGame
+            }
+        }
         if (packageName == lastForegroundPackage && assignment == lastAppliedProfile &&
             (assignment == null || controller.profile == assignment)
         ) return

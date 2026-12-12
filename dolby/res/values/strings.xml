@@ -64,6 +64,8 @@
     <string name="dolby_app_profiles_search">Search apps</string>
     <string name="dolby_app_profiles_clear_search">Clear search</string>
     <string name="dolby_app_profiles_no_results">No apps found</string>
+    <string name="dolby_game_default">Default for games</string>
+    <string name="dolby_game_inherited">Games · %1$s</string>
     <string name="dolby_app_profiles_follow_default">Use default</string>
     <string name="dolby_preset">Graphic equalizer</string>
     <string name="dolby_off">Off</string>

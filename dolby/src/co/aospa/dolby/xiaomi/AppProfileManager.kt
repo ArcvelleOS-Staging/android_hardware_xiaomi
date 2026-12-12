@@ -8,6 +8,8 @@ package co.aospa.dolby.xiaomi
 import android.app.AppOpsManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
 import android.graphics.drawable.Drawable
 import android.os.Process
 
@@ -15,6 +17,7 @@ internal data class DolbyApp(
     val packageName: String,
     val label: String,
     val icon: Drawable,
+    val isGame: Boolean,
 )
 
 internal class AppProfileManager(private val context: Context) {
@@ -57,6 +60,29 @@ internal class AppProfileManager(private val context: Context) {
         }.apply()
     }
 
+    var gameProfile: Int?
+        get() = prefs.getInt(KEY_GAME_PROFILE, NO_ASSIGNMENT).takeUnless { it == NO_ASSIGNMENT }
+        set(value) {
+            prefs.edit().apply {
+                if (value == null) remove(KEY_GAME_PROFILE) else putInt(KEY_GAME_PROFILE, value)
+            }.apply()
+        }
+
+    // Match Pentas AppClassifier. Manually added apps can still use explicit assignments.
+    @Suppress("DEPRECATION")
+    private fun isGame(info: ApplicationInfo): Boolean =
+        info.category == ApplicationInfo.CATEGORY_GAME ||
+            (info.flags and ApplicationInfo.FLAG_IS_GAME) != 0
+
+    @Suppress("DEPRECATION")
+    fun isGame(packageName: String): Boolean = try {
+        isGame(context.packageManager.getApplicationInfo(packageName, 0))
+    } catch (_: PackageManager.NameNotFoundException) {
+        false
+    } catch (_: SecurityException) {
+        false
+    }
+
     fun hasUsageAccess(): Boolean {
         val appOps = context.getSystemService(AppOpsManager::class.java) ?: return false
         return appOps.checkOpNoThrow(
@@ -78,6 +104,7 @@ internal class AppProfileManager(private val context: Context) {
                     packageName = activity.packageName,
                     label = resolve.loadLabel(context.packageManager).toString(),
                     icon = resolve.loadIcon(context.packageManager),
+                    isGame = activity.applicationInfo?.let { isGame(it) } == true,
                 )
             }
             .distinctBy { it.packageName }
@@ -90,6 +117,7 @@ internal class AppProfileManager(private val context: Context) {
         const val PREFS = "dolby_app_profiles"
         const val KEY_ENABLED = "monitoring_enabled"
         const val KEY_APP_PREFIX = "app_profile:"
+        private const val KEY_GAME_PROFILE = "game_profile"
         private const val KEY_MONITORING_CONSENT = "monitoring_consent"
         private const val KEY_SETUP_GUIDE_DISMISSED = "setup_guide_dismissed_v4"
     }
