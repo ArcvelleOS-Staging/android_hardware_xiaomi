@@ -71,6 +71,7 @@ Fingerprint::Fingerprint(std::shared_ptr<FingerprintConfig> config) : mConfig(st
         }
         if (!mDevice) {
             ALOGE("Can't open any fingerprint HAL module");
+            return;
         }
     }
 
