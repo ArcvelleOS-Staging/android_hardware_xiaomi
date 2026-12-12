@@ -14,10 +14,9 @@ import java.util.UUID
 class DolbyAudioEffect(
     priority: Int,
     audioSession: Int,
-    val usesSoftwareDap: Boolean = false,
 ) : AudioEffect(
     EFFECT_TYPE_NULL,
-    if (usesSoftwareDap) EFFECT_TYPE_DAP_SOFTWARE else EFFECT_TYPE_DAP,
+    EFFECT_TYPE_DAP,
     priority,
     audioSession,
 ) {
@@ -104,11 +103,6 @@ class DolbyAudioEffect(
         private const val TAG = "DolbyAudioEffect"
         private val EFFECT_TYPE_DAP =
             UUID.fromString("9d4921da-8225-4f29-aefa-39537a04bcaa")
-        private val EFFECT_TYPE_DAP_SOFTWARE =
-            UUID.fromString("6ab06da4-c516-4611-8166-452799218539")
-
-        fun isSoftwareDapAvailable(): Boolean =
-            queryEffects()?.any { it.uuid == EFFECT_TYPE_DAP_SOFTWARE } == true
 
         private const val EFFECT_PARAM_ENABLE = 0
         private const val EFFECT_PARAM_CPDP_VALUES = 5

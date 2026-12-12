@@ -216,10 +216,6 @@ internal class DolbyController private constructor(
             // Only discard a rejected edit while this handle is still healthy;
             // binder/control loss must preserve saved settings for the next attempt.
             if (!hasControl(effect)) throw exception
-            if (effect.usesSoftwareDap) {
-                Log.w(TAG, "Software DAP rejected $key; keeping the saved hardware setting", exception)
-                return
-            }
             Log.w(TAG, "Removing rejected saved setting: $key", exception)
             prefs.edit().remove(key).apply()
         }
@@ -314,28 +310,20 @@ internal class DolbyController private constructor(
     }
 
     private fun checkEffect(): DolbyAudioEffect = synchronized(settingsLock) {
-        val useSoftwareDap = routeMonitor.useSoftwareDapForMedia() &&
-            DolbyAudioEffect.isSoftwareDapAvailable()
         val previous = dolbyEffect
-        if (previous != null && previous.usesSoftwareDap == useSoftwareDap && hasControl(previous)) {
+        if (previous != null && hasControl(previous)) {
             return@synchronized previous
         }
         if (SystemClock.uptimeMillis() < recoveryRetryAt) {
             throw IllegalStateException("Dolby effect recovery is pending", lastRecoveryFailure)
         }
 
-        Log.w(TAG, "connecting Dolby effect: software=$useSoftwareDap")
-        val previousEnabled = previous?.let { runCatching { it.enabled }.getOrDefault(false) } ?: false
         val power = readSavedPower()
         val selectedProfile = desiredProfile()
         var pending: DolbyAudioEffect? = null
         val replacement: DolbyAudioEffect
         try {
-            // Disable only this handle; dsOn also changes Dolby's shared master setting.
-            if (previous != null && hasControl(previous)) previous.setProcessingEnabled(false)
-            replacement = DolbyAudioEffect(
-                EFFECT_PRIORITY, audioSession = 0, usesSoftwareDap = useSoftwareDap
-            )
+            replacement = DolbyAudioEffect(EFFECT_PRIORITY, audioSession = 0)
             pending = replacement
             profileIds.forEach { profile ->
                 if (startupResetPending) replacement.resetProfileSpecificSettings(profile)
@@ -345,10 +333,6 @@ internal class DolbyController private constructor(
             replacement.profile = selectedProfile
         } catch (exception: RuntimeException) {
             pending?.let { runCatching { it.release() } }
-            if (previous != null && hasControl(previous)) {
-                runCatching { previous.setProcessingEnabled(previousEnabled) }
-            }
-            // A healthy old handle can still be on the wrong backend after a failed switch.
             lastRecoveryFailure = exception
             scheduleProfileRestore()
             throw exception
