@@ -51,11 +51,11 @@ class Fingerprint : public BnFingerprint {
     std::shared_ptr<FingerprintConfig> mConfig;
     std::shared_ptr<Session> mSession;
     LockoutTracker mLockoutTracker;
-    FingerprintSensorType mSensorType;
+    FingerprintSensorType mSensorType = FingerprintSensorType::UNKNOWN;
 
-    fingerprint_device_t* mDevice;
-    UdfpsHandlerFactory* mUdfpsHandlerFactory;
-    UdfpsHandler* mUdfpsHandler;
+    fingerprint_device_t* mDevice = nullptr;
+    UdfpsHandlerFactory* mUdfpsHandlerFactory = nullptr;
+    UdfpsHandler* mUdfpsHandler = nullptr;
     ::android::sp<XiaomiFingerprint> mXiaomiFingerprint;
 };
 
