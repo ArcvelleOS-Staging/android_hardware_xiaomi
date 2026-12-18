@@ -379,15 +379,15 @@ private fun AppProfileRow(
             Text(app?.label ?: stringResource(R.string.dolby_game_default), style = MaterialTheme.typography.bodyLarge, maxLines = 2,
                 overflow = TextOverflow.Ellipsis)
         }
-        Box(Modifier.widthIn(max = 168.dp)) {
+        Box(Modifier.weight(1f).widthIn(max = 168.dp), contentAlignment = Alignment.CenterEnd) {
             Surface(
                 onClick = { expanded = true },
-                shape = MaterialTheme.shapes.large,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                contentColor = MaterialTheme.colorScheme.onSurface,
+                shape = MaterialTheme.shapes.extraLarge,
+                color = if (selected == null) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = if (selected == null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSecondaryContainer,
             ) {
                 Row(
-                    Modifier.padding(start = 12.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+                    Modifier.heightIn(min = 48.dp).padding(start = 12.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(2.dp),
                 ) {

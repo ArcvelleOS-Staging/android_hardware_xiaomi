@@ -2,16 +2,20 @@
 
 package co.aospa.dolby.xiaomi
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -28,6 +32,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringArrayResource
@@ -59,6 +64,7 @@ internal fun DeviceProfileSheet(controller: DolbyController, onDismiss: () -> Un
             stringResource(R.string.dolby_device_named_address, output.name, output.key.takeLast(5))
         } else output.name
         val expanded = expandedKey == output.key
+        val angle by animateFloatAsState(if (expanded) 180f else 0f, label = "Output disclosure")
         val rowState = stringResource(
             if (expanded) R.string.dolby_device_expanded else R.string.dolby_device_collapsed
         )
@@ -66,7 +72,8 @@ internal fun DeviceProfileSheet(controller: DolbyController, onDismiss: () -> Un
             Surface(
                 onClick = { expandedKey = if (expanded) null else output.key },
                 modifier = Modifier.fillMaxWidth().semantics { stateDescription = rowState },
-                shape = MaterialTheme.shapes.large,
+                shape = if (expanded) RoundedCornerShape(24.dp, 24.dp, 6.dp, 6.dp)
+                    else RoundedCornerShape(24.dp),
                 color = if (row.current) MaterialTheme.colorScheme.secondaryContainer
                     else MaterialTheme.colorScheme.surfaceContainerHigh,
             ) {
@@ -83,16 +90,21 @@ internal fun DeviceProfileSheet(controller: DolbyController, onDismiss: () -> Un
                     Icon(
                         painter = painterResource(R.drawable.ic_expand_more_24),
                         contentDescription = null,
-                        modifier = Modifier.rotate(if (expanded) 180f else 0f),
+                        modifier = Modifier.rotate(angle),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
             if (expanded) {
-                Column(Modifier.selectableGroup()) {
+                Column(
+                    Modifier.fillMaxWidth().padding(top = 3.dp)
+                        .clip(RoundedCornerShape(6.dp, 6.dp, 24.dp, 24.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .selectableGroup(),
+                ) {
                     (listOf<Int?>(null) + ids).forEach { id ->
                         Row(
-                            Modifier.fillMaxWidth().selectable(
+                            Modifier.fillMaxWidth().heightIn(min = 52.dp).selectable(
                                 selected = row.profile == id, role = Role.RadioButton,
                                 onClick = {
                                     controller.assignOutputProfile(output, id)
