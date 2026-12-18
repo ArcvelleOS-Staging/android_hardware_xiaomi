@@ -59,6 +59,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -109,6 +110,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -225,7 +227,14 @@ internal fun DolbyComposeScreen(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(destinationTitle)) },
+                title = {
+                    Text(
+                        stringResource(destinationTitle),
+                        modifier = Modifier.semantics { heading() },
+                        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background,
                 ),
@@ -235,6 +244,7 @@ internal fun DolbyComposeScreen(
                     }
                     if (destination == DolbyDestination.HOME) {
                         Surface(
+                            modifier = Modifier.padding(end = 8.dp),
                             shape = CircleShape,
                             color = MaterialTheme.colorScheme.surfaceContainerHigh,
                         ) {
@@ -243,7 +253,7 @@ internal fun DolbyComposeScreen(
                                     hapticView.performDolbySelectionHaptic()
                                     showReset = true
                                 },
-                                modifier = Modifier.height(42.dp).width(42.dp),
+                                modifier = Modifier.size(48.dp),
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Refresh,
@@ -388,12 +398,11 @@ private fun DolbyBottomBar(
 
     Surface(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-        shape = RoundedCornerShape(28.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        shape = RoundedCornerShape(32.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
     ) {
         BoxWithConstraints(
-            Modifier.fillMaxWidth().padding(5.dp).clip(RoundedCornerShape(23.dp)),
+            Modifier.fillMaxWidth().padding(5.dp).clip(RoundedCornerShape(27.dp)),
         ) {
             val itemWidth = maxWidth / DolbyDestination.values().size
             val indicatorWidth = (itemWidth - 8.dp).coerceAtLeast(0.dp)
@@ -448,11 +457,11 @@ private fun DolbyBottomBar(
                             .fillMaxHeight()
                             .padding(vertical = 2.dp)
                             .graphicsLayer { scaleX = 1f + travelFraction * 0.12f }
-                            .clip(RoundedCornerShape(22.dp))
+                            .clip(RoundedCornerShape(27.dp))
                             .background(MaterialTheme.colorScheme.secondaryContainer),
                     )
                 }
-                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).selectableGroup()) {
                     val activeIndex = boundedPosition.roundToInt()
                     BottomBarItem(Modifier.weight(1f), DolbyDestination.HOME, activeIndex, R.drawable.ic_dolby, R.string.dolby_nav_home, onSelect)
                     BottomBarItem(Modifier.weight(1f), DolbyDestination.EQUALIZER, activeIndex, R.drawable.ic_equalizer_24, R.string.dolby_nav_equalizer, onSelect)
@@ -487,7 +496,7 @@ private fun BottomBarItem(
     )
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(22.dp))
+            .clip(RoundedCornerShape(27.dp))
             .selectable(
                 selected = active,
                 role = Role.Tab,
@@ -509,7 +518,7 @@ private fun BottomBarItem(
             painter = painterResource(icon),
             contentDescription = null,
             tint = iconColor,
-            modifier = Modifier.height(20.dp),
+            modifier = Modifier.size(22.dp),
         )
         Text(
             text = stringResource(label),
@@ -546,10 +555,13 @@ private fun HomePage(
             .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
+        val powerColor by animateColorAsState(
+            if (enabled) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+            label = "Dolby power",
+        )
         Card(
-            shape = MaterialTheme.shapes.extraLarge,
-            colors = CardDefaults.cardColors(containerColor = if (enabled)
-                MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow),
+            shape = RoundedCornerShape(32.dp),
+            colors = CardDefaults.cardColors(containerColor = powerColor),
         ) {
             Row(
                 Modifier.fillMaxWidth().toggleable(
@@ -564,24 +576,24 @@ private fun HomePage(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 val iconContainer by animateColorAsState(
-                    targetValue = if (enabled) MaterialTheme.colorScheme.secondaryContainer
+                    targetValue = if (enabled) MaterialTheme.colorScheme.primary
                         else MaterialTheme.colorScheme.surfaceContainerHigh,
                     label = "Dolby power icon container",
                 )
                 val iconTint by animateColorAsState(
-                    targetValue = if (enabled) MaterialTheme.colorScheme.onSecondaryContainer
+                    targetValue = if (enabled) MaterialTheme.colorScheme.onPrimary
                         else MaterialTheme.colorScheme.onSurfaceVariant,
                     label = "Dolby power icon",
                 )
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
+                    shape = if (enabled) RoundedCornerShape(16.dp) else CircleShape,
                     color = iconContainer,
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_dolby),
                         contentDescription = null,
                         tint = iconTint,
-                        modifier = Modifier.padding(11.dp).height(24.dp),
+                        modifier = Modifier.size(48.dp).padding(11.dp),
                     )
                 }
                 Column(
@@ -590,7 +602,8 @@ private fun HomePage(
                 ) {
                     Text(
                         stringResource(R.string.dolby_enable),
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = if (enabled) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
                         when {
@@ -611,22 +624,17 @@ private fun HomePage(
             }
         }
         if (enabled) {
-            ProfilePicker(profile = homeProfile, onSelected = onProfileSelected)
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.extraLarge,
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-            ) {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                ProfilePicker(profile = homeProfile, onSelected = onProfileSelected)
                 ProfileAssignmentRow(
                     R.drawable.ic_dolby_spatial_audio, stringResource(R.string.dolby_device_profiles),
                     outputName?.let { stringResource(R.string.dolby_device_current, it) }
                         ?: stringResource(R.string.dolby_device_card_summary),
                     onDeviceProfilesClick,
                 )
-                androidx.compose.material3.HorizontalDivider(Modifier.padding(horizontal = 18.dp))
                 ProfileAssignmentRow(
                     R.drawable.ic_app_profiles_24, stringResource(R.string.dolby_app_profiles),
-                    stringResource(R.string.dolby_app_profiles_card_summary), onAppProfilesClick,
+                    stringResource(R.string.dolby_app_profiles_card_summary), onAppProfilesClick, last = true,
                 )
             }
             Text(stringResource(R.string.dolby_category_settings),
@@ -653,24 +661,37 @@ private fun HomePage(
 }
 
 @Composable
-private fun ProfileAssignmentRow(icon: Int, title: String, summary: String, onClick: () -> Unit) {
+private fun ProfileAssignmentRow(
+    icon: Int,
+    title: String,
+    summary: String,
+    onClick: () -> Unit,
+    last: Boolean = false,
+) {
     val view = LocalView.current
     Row(
-        modifier = Modifier.fillMaxWidth().clickable {
-            view.performDolbySelectionHaptic()
-            onClick()
-        }.padding(horizontal = 18.dp, vertical = 14.dp),
+        modifier = Modifier.fillMaxWidth()
+            .clip(if (last) RoundedCornerShape(6.dp, 6.dp, 28.dp, 28.dp) else RoundedCornerShape(6.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .clickable(role = Role.Button) {
+                view.performDolbySelectionHaptic()
+                onClick()
+            }.padding(horizontal = 18.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Icon(painterResource(icon), null, tint = MaterialTheme.colorScheme.primary)
+        Box(
+            Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(painterResource(icon), null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.primary)
+        }
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             Text(summary, style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Text("›", style = MaterialTheme.typography.headlineSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -843,7 +864,7 @@ private fun ProfilePicker(
             }
         }
     } else {
-        Card(modifier = modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge,
+        Card(modifier = modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp, 28.dp, 6.dp, 6.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
             Column(Modifier.fillMaxWidth()) {
                 Surface(
@@ -851,21 +872,28 @@ private fun ProfilePicker(
                         hapticView.performDolbySelectionHaptic()
                         showProfiles = true
                     },
-                    shape = MaterialTheme.shapes.large,
+                    shape = RoundedCornerShape(28.dp, 28.dp, 6.dp, 6.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                 ) {
-                    Row(Modifier.fillMaxWidth().heightIn(min = 102.dp).padding(horizontal = 16.dp, vertical = 14.dp),
+                    Row(Modifier.fillMaxWidth().heightIn(min = 96.dp).padding(horizontal = 18.dp, vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        Icon(painterResource(ids[index]), null, tint = MaterialTheme.colorScheme.primary)
+                        Box(
+                            Modifier.size(40.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.primaryContainer),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(painterResource(ids[index]), null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                        }
                         Column(Modifier.weight(1f)) {
                             Text(stringResource(R.string.dolby_profile_label),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(entries[index], style = MaterialTheme.typography.titleLarge)
                         }
-                        Surface(
-                            shape = RoundedCornerShape(24.dp),
+                        if (LocalDensity.current.fontScale > 1.25f) {
+                            Icon(Icons.Default.ArrowDropDown, null, tint = MaterialTheme.colorScheme.primary)
+                        } else Surface(
+                            shape = CircleShape,
                             color = MaterialTheme.colorScheme.secondaryContainer,
                         ) {
                             Text(
@@ -1254,7 +1282,7 @@ private fun SwitchSetting(title: String, summary: String, checked: Boolean, onCh
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(title, style = MaterialTheme.typography.bodyLarge)
+                Text(title, style = MaterialTheme.typography.titleMedium)
                 Text(summary, style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -1277,7 +1305,7 @@ private fun SwitchSettingRow(title: String, checked: Boolean, onCheckedChange: (
         .padding(horizontal = 18.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text(title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
         Switch(checked = checked, onCheckedChange = null)
     }
 }
@@ -1298,7 +1326,7 @@ private fun StrengthSettingContent(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             Surface(
                 modifier = Modifier.widthIn(min = 44.dp * LocalDensity.current.fontScale),
                 shape = MaterialTheme.shapes.small,

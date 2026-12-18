@@ -16,10 +16,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
@@ -43,6 +43,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import co.aospa.dolby.xiaomi.R
 import co.aospa.dolby.xiaomi.DolbyFirstUseHelp
@@ -147,7 +148,7 @@ internal fun EqualizerModeControl(viewModel: EqualizerViewModel, enabled: Boolea
     val proMode by viewModel.proMode.collectAsState()
     val view = LocalView.current
     FilterChip(
-        modifier = Modifier.padding(end = 8.dp).heightIn(min = 48.dp).width(132.dp),
+        modifier = Modifier.padding(end = 8.dp).heightIn(min = 48.dp).widthIn(min = 96.dp, max = 148.dp),
         selected = proMode,
         enabled = enabled,
         onClick = {
@@ -157,11 +158,10 @@ internal fun EqualizerModeControl(viewModel: EqualizerViewModel, enabled: Boolea
         label = {
             Text(
                 stringResource(if (proMode) R.string.dolby_eq_pro_active else R.string.dolby_eq_normal_mode),
-                modifier = Modifier.fillMaxWidth(),
                 style = MaterialTheme.typography.labelLarge.copy(
                     fontWeight = if (proMode) FontWeight.SemiBold else FontWeight.Medium,
                 ),
-                maxLines = 1,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,
             )
         },

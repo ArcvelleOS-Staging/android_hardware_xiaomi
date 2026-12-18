@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.BorderStroke
@@ -107,9 +106,9 @@ fun PresetSelector(
     val hapticView = LocalView.current
     val typography = MaterialTheme.typography
     val density = LocalDensity.current
-    val controlHeight = (with(density) { typography.bodyLarge.lineHeight.toDp() } + 32.dp)
-        .coerceAtLeast(56.dp)
-    val labelInset = with(density) { typography.labelSmall.lineHeight.toDp() } / 2 + 2.dp
+    val controlHeight = with(density) {
+        typography.labelSmall.lineHeight.toDp() + typography.titleMedium.lineHeight.toDp() + 20.dp
+    }.coerceAtLeast(64.dp)
 
     ExposedDropdownMenuBox(
         expanded = expanded,
@@ -121,38 +120,32 @@ fun PresetSelector(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.Bottom,
         ) {
-            Box(Modifier.weight(1f).height(controlHeight + labelInset)) {
-                Surface(
-                    modifier = Modifier.fillMaxWidth().height(controlHeight)
-                        .align(Alignment.BottomCenter)
-                        .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled = true),
-                    shape = MaterialTheme.shapes.large,
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            Surface(
+                modifier = Modifier.weight(1f).height(controlHeight)
+                    .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled = true),
+                shape = MaterialTheme.shapes.extraLarge,
+                color = MaterialTheme.colorScheme.surfaceContainer,
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(start = 18.dp, end = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            stringResource(R.string.dolby_geq_preset),
+                            style = typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        )
                         Text(
                             currentPreset.name ?: stringResource(R.string.dolby_preset_custom),
-                            modifier = Modifier.weight(1f),
-                            style = MaterialTheme.typography.bodyLarge,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                            style = typography.titleMedium,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
-                        ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)
                     }
+                    ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)
                 }
-                Text(
-                    stringResource(R.string.dolby_geq_preset),
-                    modifier = Modifier.align(Alignment.TopStart).offset(x = 14.dp, y = 1.dp)
-                        .background(MaterialTheme.colorScheme.background)
-                        .padding(horizontal = 4.dp),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             }
             FilledTonalButton(
                 modifier = Modifier.height(controlHeight).width(48.dp).align(Alignment.Bottom),
@@ -160,8 +153,7 @@ fun PresetSelector(
                     hapticView.performDolbySelectionHaptic()
                     viewModel.reset()
                 },
-                shape = MaterialTheme.shapes.large,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                shape = MaterialTheme.shapes.extraLarge,
                 contentPadding = PaddingValues(0.dp),
             ) {
                 Icon(
@@ -177,8 +169,7 @@ fun PresetSelector(
                     expanded = false
                     showNewPresetDialog = true
                 },
-                shape = MaterialTheme.shapes.large,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                shape = MaterialTheme.shapes.extraLarge,
                 contentPadding = PaddingValues(0.dp),
             ) {
                 Icon(
