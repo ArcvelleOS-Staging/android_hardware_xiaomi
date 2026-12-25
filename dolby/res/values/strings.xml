@@ -188,7 +188,7 @@
 
     <string name="dolby_eq_low_mid_cut">Reduce low mids</string>
     <string name="dolby_eq_treble_lift">Lift treble</string>
-    <string name="dolby_eq_tone_tools">Tone tools</string>
+    <string name="dolby_eq_tone_tools">Adjust tone</string>
     <string name="dolby_eq_kick">Add kick punch</string>
     <string name="dolby_eq_voice">Lift vocal presence</string>
     <string name="dolby_eq_soft_highs">Soften highs</string>
@@ -198,4 +198,14 @@
     <string name="dolby_eq_clear_reference">Clear reference</string>
     <string name="dolby_eq_compare_gain">%1$s: %2$s vs. dashed reference</string>
     <string name="dolby_eq_match_band">Match %1$s to reference</string>
+    <string name="dolby_eq_compare">Compare</string>
+    <string name="dolby_eq_tone_hint">Choose one adjustment to layer over your current sound. Each tap on Apply changes the curve once.</string>
+    <string name="tone_kick_hint">Boost bass around 95 Hz for stronger drums.</string>
+    <string name="tone_mid_hint">Cut around 320 Hz to clear up muddy mixes.</string>
+    <string name="tone_voice_hint">Bring speech and vocals forward around 2.2 kHz.</string>
+    <string name="tone_treble_hint">Gradually brighten the highs above 3 kHz.</string>
+    <string name="tone_high_hint">Reduce sharp sounds around 6.9 kHz.</string>
+    <string name="tone_peak_hint">Turn down all bands until the highest reaches 0 dB.</string>
+    <string name="tone_no_change">Already at the limit for this curve.</string>
+    <string name="tone_apply">Apply</string>
 </resources>
