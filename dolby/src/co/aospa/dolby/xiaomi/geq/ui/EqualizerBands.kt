@@ -29,7 +29,8 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -72,7 +73,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.times
 import co.aospa.dolby.xiaomi.R
-import co.aospa.dolby.xiaomi.geq.data.ToneAdjustment
 import co.aospa.dolby.xiaomi.geq.data.EqualizerCurve
 import co.aospa.dolby.xiaomi.DolbySlider
 import co.aospa.dolby.xiaomi.performDolbySelectionHaptic
@@ -187,31 +187,43 @@ fun EqualizerBands(viewModel: EqualizerViewModel) {
                 }
             }
 
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Box {
-                    TextButton(onClick = { toolsOpen = true }, enabled = editable || reference != null) {
-                        Text(stringResource(R.string.dolby_eq_tone_tools))
+            var compareOpen by remember(profile, revision) { mutableStateOf(false) }
+            if (toolsOpen && editable) {
+                ToneSheet(preset.bandGains, onDismiss = { toolsOpen = false }) { adjustment ->
+                    toolsOpen = false
+                    viewModel.adjustTone(adjustment, profile, revision)
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilledTonalButton(
+                    onClick = { toolsOpen = true },
+                    modifier = Modifier.weight(1f),
+                    enabled = editable,
+                ) {
+                    Text(stringResource(R.string.dolby_eq_tone_tools))
+                }
+                Box(Modifier.weight(1f)) {
+                    OutlinedButton(
+                        onClick = { compareOpen = true },
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = editable || reference != null,
+                    ) {
+                        Text(stringResource(R.string.dolby_eq_compare))
                     }
-                    DropdownMenu(expanded = toolsOpen, onDismissRequest = { toolsOpen = false }) {
-                        ToneAdjustment.values().forEach { tool ->
-                            val label = when (tool) {
-                                ToneAdjustment.KICK -> R.string.dolby_eq_kick
-                                ToneAdjustment.LOW_MID_CUT -> R.string.dolby_eq_low_mid_cut
-                                ToneAdjustment.TREBLE_LIFT -> R.string.dolby_eq_treble_lift
-                                ToneAdjustment.VOICE -> R.string.dolby_eq_voice
-                                ToneAdjustment.SOFT_HIGHS -> R.string.dolby_eq_soft_highs
-                                ToneAdjustment.HEADROOM -> R.string.dolby_eq_headroom
-                            }
-                            DropdownMenuItem(enabled = editable, text = { Text(stringResource(label)) }, onClick = {
-                                toolsOpen = false
-                                viewModel.adjustTone(tool, profile, revision)
-                            })
-                        }
+                    DropdownMenu(expanded = compareOpen, onDismissRequest = { compareOpen = false }) {
                         DropdownMenuItem(enabled = editable, text = { Text(stringResource(R.string.dolby_eq_capture)) }, onClick = {
                             viewModel.rememberReference(profile, revision)
-                            toolsOpen = false
+                            compareOpen = false
                         })
                         if (reference != null) {
+                            DropdownMenuItem(
+                                enabled = editable && EqualizerCurve.toNative(preset.bandGains) != reference,
+                                text = { Text(stringResource(R.string.dolby_eq_swap)) },
+                                onClick = {
+                                    compareOpen = false
+                                    viewModel.swapReference(profile, revision)
+                                },
+                            )
                             DropdownMenuItem(
                                 enabled = editable && referenceBands?.getOrNull(selected)?.gain != selectedBand.gain,
                                 text = { Text(stringResource(R.string.dolby_eq_match_band,
@@ -219,22 +231,18 @@ fun EqualizerBands(viewModel: EqualizerViewModel) {
                                 onClick = {
                                     viewModel.matchReferenceBand(profile, revision,
                                         if (proMode) selected else selected * 2)
-                                    toolsOpen = false
+                                    compareOpen = false
                                 },
                             )
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.dolby_eq_clear_reference)) },
                                 onClick = {
                                     viewModel.clearReference(profile)
-                                    toolsOpen = false
+                                    compareOpen = false
                                 },
                             )
                         }
                     }
-                }
-                if (reference != null) {
-                    TextButton(enabled = editable && EqualizerCurve.toNative(preset.bandGains) != reference,
-                        onClick = { viewModel.swapReference(profile, revision) }) { Text(stringResource(R.string.dolby_eq_swap)) }
                 }
             }
             referenceBands?.getOrNull(selected)?.let { comparison ->
