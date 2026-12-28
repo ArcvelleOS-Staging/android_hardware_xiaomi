@@ -44,7 +44,11 @@ import androidx.compose.ui.unit.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun DeviceProfileSheet(controller: DolbyController, onDismiss: () -> Unit) {
+internal fun DeviceProfileSheet(
+    controller: DolbyController,
+    expandCurrent: Boolean,
+    onDismiss: () -> Unit,
+) {
     val assignments by controller.deviceProfiles.assignments.collectAsState()
     val home by controller.homeProfile.collectAsState()
     val names = stringArrayResource(R.array.dolby_profile_entries)
@@ -54,7 +58,9 @@ internal fun DeviceProfileSheet(controller: DolbyController, onDismiss: () -> Un
     } ?: stringResource(R.string.dolby_device_follow_home)
     val current = assignments.firstOrNull { it.current }
     val saved = assignments.filterNot { it.current }
-    var expandedKey by rememberSaveable { mutableStateOf<String?>(null) }
+    var expandedKey by rememberSaveable {
+        mutableStateOf(if (expandCurrent) current?.output?.key else null)
+    }
 
     @Composable
     fun OutputRow(row: OutputAssignment) {

@@ -163,6 +163,7 @@ internal fun DolbyComposeScreen(
     val hapticView = LocalView.current
     var showReset by remember { mutableStateOf(false) }
     var showDeviceProfiles by rememberSaveable { mutableStateOf(false) }
+    var expandCurrentOutput by rememberSaveable { mutableStateOf(false) }
     val homeProfile by controller.homeProfile.collectAsState()
     val outputs by controller.deviceProfiles.assignments.collectAsState()
     var showAppProfiles by remember { mutableStateOf(false) }
@@ -291,7 +292,10 @@ internal fun DolbyComposeScreen(
                                 outputName = output?.output?.name,
                                 assignedProfile = output?.profile,
                                 source = source,
-                                onDeviceProfilesClick = { showDeviceProfiles = true },
+                                onDeviceProfilesClick = { expandCurrent ->
+                                    expandCurrentOutput = expandCurrent
+                                    showDeviceProfiles = true
+                                },
                                 bass = bass,
                                 settingsLoaded = settingsLoaded,
                                 settingsLoadError = settingsLoadError,
@@ -404,7 +408,7 @@ internal fun DolbyComposeScreen(
         }
     }
     if (showDeviceProfiles && enabled) {
-        DeviceProfileSheet(controller) { showDeviceProfiles = false }
+        DeviceProfileSheet(controller, expandCurrentOutput) { showDeviceProfiles = false }
     }
     if (showAppProfiles && enabled) {
         AppProfileSheet(context = context, onDismiss = { showAppProfiles = false })
@@ -560,7 +564,7 @@ private fun HomePage(
     assignedProfile: Int?,
     source: ProfileSource,
     homeProfile: Int,
-    onDeviceProfilesClick: () -> Unit,
+    onDeviceProfilesClick: (Boolean) -> Unit,
     enabled: Boolean,
     profile: Int,
     bass: Boolean,
@@ -627,6 +631,13 @@ private fun HomePage(
                 Row(
                     modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp, 12.dp, 26.dp, 26.dp))
                         .background(colors.surface.copy(alpha = .76f))
+                        .then(
+                            if (outputName == null) Modifier
+                            else Modifier.clickable(
+                                role = Role.Button,
+                                onClickLabel = stringResource(R.string.dolby_edit_output, outputName),
+                            ) { onDeviceProfilesClick(true) }
+                        )
                         .padding(horizontal = 16.dp, vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -650,6 +661,9 @@ private fun HomePage(
                                 color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
                     }
+                    if (outputName != null) {
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = colors.onSurfaceVariant)
+                    }
                 }
             }
         }
@@ -660,7 +674,7 @@ private fun HomePage(
                     R.drawable.ic_dolby_spatial_audio, stringResource(R.string.dolby_device_profiles),
                     assignedName?.let { stringResource(R.string.dolby_device_assignment, it) }
                         ?: stringResource(R.string.dolby_device_card_summary),
-                    onDeviceProfilesClick,
+                    { onDeviceProfilesClick(false) },
                 )
                 ProfileAssignmentRow(
                     R.drawable.ic_app_profiles_24, stringResource(R.string.dolby_app_profiles),

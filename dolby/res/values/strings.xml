@@ -51,6 +51,7 @@
     <string name="dolby_device_profiles_summary">App profiles take priority. Otherwise Dolby uses this output’s profile or Home.</string>
     <string name="dolby_device_profiles_empty">Switch media to an identifiable audio output to assign a profile.</string>
     <string name="dolby_device_named_address">%1$s (%2$s)</string>
+    <string name="dolby_edit_output">Choose a profile for %1$s</string>
     <string name="dolby_device_current_section">Current output</string>
     <string name="dolby_device_saved_section">Saved outputs</string>
     <string name="dolby_device_expanded">Expanded</string>
