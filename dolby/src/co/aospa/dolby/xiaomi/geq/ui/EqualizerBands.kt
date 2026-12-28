@@ -32,6 +32,12 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Redo
+import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -59,6 +65,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -86,6 +93,9 @@ fun EqualizerBands(viewModel: EqualizerViewModel) {
     val proMode by viewModel.proMode.collectAsState()
     val profile by viewModel.activeProfile.collectAsState()
     val revision by viewModel.tuningRevision.collectAsState()
+    val edits by viewModel.edits.collectAsState()
+    val profileIndex = stringArrayResource(R.array.dolby_profile_values).indexOf(profile.toString())
+    val profileName = stringArrayResource(R.array.dolby_profile_entries).getOrNull(profileIndex)
     val comparisons by viewModel.comparisons.collectAsState()
     val reference = comparisons[profile]?.takeIf { it.revision == revision }?.bands
     val referenceBands = remember(reference, proMode) {
@@ -155,7 +165,8 @@ fun EqualizerBands(viewModel: EqualizerViewModel) {
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        stringResource(R.string.dolby_preset),
+                        profileName?.let { stringResource(R.string.dolby_profile_in_use, it) }
+                            ?: stringResource(R.string.dolby_preset),
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                     )
                     Text(
@@ -421,6 +432,38 @@ fun EqualizerBands(viewModel: EqualizerViewModel) {
                                 )
                             }
                         }
+                    }
+                }
+            }
+            Surface(
+                shape = MaterialTheme.shapes.extraLarge,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                ) {
+                    IconButton(
+                        enabled = editable && edits.past.isNotEmpty(),
+                        onClick = { viewModel.stepHistory(profile, revision, redo = false) },
+                    ) {
+                        Icon(Icons.AutoMirrored.Filled.Undo, stringResource(R.string.dolby_eq_undo))
+                    }
+                    TextButton(
+                        enabled = editable && selectedBand.gain != 0,
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            viewModel.resetBand(if (proMode) selected else selected * 2, profile, revision)
+                        },
+                    ) {
+                        Text(stringResource(R.string.dolby_eq_reset_band), textAlign = TextAlign.Center)
+                    }
+                    IconButton(
+                        enabled = editable && edits.future.isNotEmpty(),
+                        onClick = { viewModel.stepHistory(profile, revision, redo = true) },
+                    ) {
+                        Icon(Icons.AutoMirrored.Filled.Redo, stringResource(R.string.dolby_eq_redo))
                     }
                 }
             }

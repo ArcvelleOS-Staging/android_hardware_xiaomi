@@ -33,11 +33,35 @@ import kotlinx.coroutines.launch
 
 const val TAG = "EqViewModel"
 
+// Keep audition history in the editor. Each step captures both Normal and Pro detail.
+internal data class EqualizerEdits(
+    val past: List<Preset> = emptyList(),
+    val future: List<Preset> = emptyList(),
+) {
+    private fun Preset.snapshot() = copy(bandGains = bandGains.map { it.copy() })
+
+    fun record(current: Preset) = EqualizerEdits((past + current.snapshot()).takeLast(20))
+
+    fun move(current: Preset, redo: Boolean): Pair<Preset, EqualizerEdits>? {
+        val step = (if (redo) future else past).lastOrNull() ?: return null
+        // Tone tools audition a copy. Returning to a saved sound must never
+        // recreate a removed preset or overwrite a different one.
+        val target = if (step.isUserDefined && (!current.isUserDefined || step.name != current.name)) {
+            Preset(bandGains = step.bandGains, isMutated = true)
+        } else step.snapshot()
+        val next = if (redo) EqualizerEdits(past + current.snapshot(), future.dropLast(1))
+            else EqualizerEdits(past.dropLast(1), future + current.snapshot())
+        return target to next
+    }
+}
+
 class EqualizerViewModel(
     private val repository: EqualizerRepository,
     private val savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
 
+    private val _edits = MutableStateFlow(EqualizerEdits())
+    internal val edits = _edits.asStateFlow()
     private val _presets = MutableStateFlow(repository.builtInPresets)
     val presets = _presets.asStateFlow()
     private val _preset = MutableStateFlow(repository.defaultPreset)
@@ -109,7 +133,8 @@ class EqualizerViewModel(
                                 currentProfile = profile
                                 loadedRevision = revision
                                 loadedEffectGeneration = effectGeneration
-                                _preset.value = resolvePreset(gains, previous)
+                                _edits.value = EqualizerEdits()
+                            _preset.value = resolvePreset(gains, previous)
                                 _isLoading.value = false
                                 dlog(TAG, "Loaded equalizer: profile=$profile preset=${_preset.value.name}")
                             }
@@ -180,6 +205,7 @@ class EqualizerViewModel(
         preset: Preset,
         explicitSelection: Boolean = false,
         newNameReservation: Long? = null,
+        history: EqualizerEdits = EqualizerEdits(),
     ) {
         if (cleared || (!explicitSelection && !canEdit())) {
             newNameReservation?.let(pendingPresetNames::remove)
@@ -193,6 +219,7 @@ class EqualizerViewModel(
         currentProfile = profile
         loadedRevision = revision
         loadedEffectGeneration = repository.effectGeneration
+        _edits.value = history
         _preset.value = preset
         _hasLoadError.value = false
         _isLoading.value = false
@@ -340,7 +367,7 @@ class EqualizerViewModel(
             !EqualizerCurve.isEditable(bands)
         ) return false
         // Audition on an unnamed curve so the user's saved preset remains available.
-        applyPreset(Preset(bandGains = bands, isMutated = true))
+        applyPreset(Preset(bandGains = bands, isMutated = true), history = _edits.value.record(_preset.value))
         return true
     }
 
@@ -368,11 +395,29 @@ class EqualizerViewModel(
         val gainsToSave = if (!inProMode && current.bandGains.size == 10 &&
             EqualizerCurve.toNative(edited) == merged
         ) edited else merged
-        applyPreset(current.copy(
+        if (merged != nativeGains) commitBands(current, gainsToSave)
+    }
+
+    private fun commitBands(current: Preset, gains: List<BandGain>) {
+        val changed = current.copy(
             name = if (current.isUserDefined) current.name else null,
-            bandGains = gainsToSave,
+            bandGains = gains,
             isMutated = true,
-        ))
+        )
+        applyPreset(changed, history = _edits.value.record(current))
+    }
+
+    internal fun resetBand(index: Int, profile: Int, revision: Long) {
+        val bands = captureCurve(profile, revision) ?: return
+        val band = bands.getOrNull(index) ?: return
+        if (band.gain == 0) return
+        commitBands(_preset.value, bands.mapIndexed { i, b -> if (i == index) b.copy(gain = 0) else b })
+    }
+
+    internal fun stepHistory(profile: Int, revision: Long, redo: Boolean) {
+        if (!canEdit() || currentProfile != profile || loadedRevision != revision) return
+        val (target, next) = _edits.value.move(_preset.value, redo) ?: return
+        applyPreset(target, history = next)
     }
 
     private fun validatePresetName(name: String, excluding: Preset? = null): PresetNameValidationError? {
@@ -430,7 +475,10 @@ class EqualizerViewModel(
             isMutated = false,
         )
         val reservation = reservePresetName(normalizedName)
-        if (isActive) _preset.value = replacement
+        if (isActive) {
+            _edits.value = EqualizerEdits()
+            _preset.value = replacement
+        }
         enqueueOperation {
             try {
                 repository.renamePreset(preset, replacement)

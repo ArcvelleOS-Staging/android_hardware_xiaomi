@@ -21,7 +21,7 @@
     <string name="dolby_advanced_disabled">Turn on Dolby Atmos to adjust advanced settings.</string>
     <string name="dolby_help_got_it">Got it</string>
     <string name="dolby_eq_help_title">Shape your sound</string>
-    <string name="dolby_eq_help_message">Choose a preset or select a band on the graph or below. Adjust its level with the slider. Normal shows 10 bands; Pro lets you edit all 20.\n\nChanges are saved to the active profile. Tap + to save a preset.</string>
+    <string name="dolby_eq_help_message">Choose a preset or select a band on the graph or below. Adjust its level with the slider. Normal shows 10 bands; Pro lets you edit all 20.\n\nChanges are saved to the active profile. Undo and redo up to 20 edits while tuning. Reset band returns just the selected frequency to 0 dB. Tap + to save a preset.</string>
     <string name="dolby_eq_pro">Pro</string>
     <string name="dolby_eq_pro_active">Pro mode</string>
     <string name="dolby_eq_normal_mode">Normal mode</string>
@@ -124,6 +124,9 @@
     <string name="dolby_nav_advanced">Advanced</string>
     <string name="dolby_dialogue_strength">Dialogue strength</string>
     <string name="dolby_eq_disabled_summary">Turn on Dolby Atmos to adjust the equalizer.</string>
+    <string name="dolby_eq_undo">Undo equalizer edit</string>
+    <string name="dolby_eq_redo">Redo equalizer edit</string>
+    <string name="dolby_eq_reset_band">Reset band</string>
     <string name="dolby_eq_min_gain">−10 dB</string>
     <string name="dolby_eq_neutral_gain">0 dB</string>
     <string name="dolby_eq_max_gain">+10 dB</string>
