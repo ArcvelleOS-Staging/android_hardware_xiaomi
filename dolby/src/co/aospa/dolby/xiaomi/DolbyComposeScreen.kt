@@ -17,6 +17,7 @@ import android.provider.Settings
 import android.util.Log
 import android.widget.Toast
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -72,6 +73,11 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Headphones
+import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.RecordVoiceOver
+import androidx.compose.material.icons.filled.Speaker
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
@@ -1129,38 +1135,50 @@ internal fun AdvancedPage(
                     values = ieqValues,
                     onSelected = { ieqValues.getOrNull(it)?.toIntOrNull()?.let(onIeqChange) },
                 )
-                Card(shape = MaterialTheme.shapes.extraLarge,
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-                    Column(Modifier.padding(horizontal = 4.dp)) {
-                        SwitchSettingRow(stringResource(R.string.dolby_spk_virtualizer), spkVirtualizer, onSpeakerVirtualizerChange)
-                        androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        SwitchSettingRow(stringResource(R.string.dolby_hp_virtualizer), hpVirtualizer, onHeadphoneVirtualizerChange)
-                        if (context.resources.getBoolean(R.bool.dolby_stereo_widening_supported)) {
+                val stereoSupported = context.resources.getBoolean(R.bool.dolby_stereo_widening_supported)
+                val volumeSupported = context.resources.getBoolean(R.bool.dolby_volume_leveler_supported)
+                EffectGroup(stringResource(R.string.dolby_surround)) {
+                    SwitchSettingRow(
+                        Icons.Default.Speaker, stringResource(R.string.dolby_spk_virtualizer),
+                        spkVirtualizer, onSpeakerVirtualizerChange,
+                    )
+                    SwitchSettingRow(
+                        Icons.Default.Headphones, stringResource(R.string.dolby_hp_virtualizer),
+                        hpVirtualizer, onHeadphoneVirtualizerChange,
+                    ) {
+                        if (hpVirtualizer && stereoSupported) {
                             StrengthSettingContent(
                                 title = stringResource(R.string.dolby_stereo_widening),
                                 value = stereoAmount,
                                 range = context.resources.getInteger(R.integer.stereo_widening_min).toFloat()..
                                     context.resources.getInteger(R.integer.stereo_widening_max).toFloat(),
-                                enabled = hpVirtualizer,
                                 onValueChange = onStereoAmountChange,
                                 onFinished = onStereoAmountFinished,
                             )
                         }
-                        androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        SwitchSettingRow(stringResource(R.string.dolby_dialogue_enhancer), dialogue, onDialogueChange)
-                        StrengthSettingContent(
-                            title = stringResource(R.string.dolby_dialogue_strength),
-                            value = dialogueAmount,
-                            range = context.resources.getInteger(R.integer.dialogue_enhancer_min).toFloat()..
-                                context.resources.getInteger(R.integer.dialogue_enhancer_max).toFloat(),
-                            enabled = dialogue,
-                            onValueChange = onDialogueAmountChange,
-                            onFinished = onDialogueAmountFinished,
-                        )
-                        if (context.resources.getBoolean(R.bool.dolby_volume_leveler_supported)) {
-                            androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                            SwitchSettingRow(stringResource(R.string.dolby_volume_leveler), volume, onVolumeChange)
+                    }
+                }
+                EffectGroup(stringResource(if (volumeSupported) R.string.dolby_voice_volume else R.string.dolby_profile_voice)) {
+                    SwitchSettingRow(
+                        Icons.Default.RecordVoiceOver, stringResource(R.string.dolby_dialogue_enhancer),
+                        dialogue, onDialogueChange,
+                    ) {
+                        if (dialogue) {
+                            StrengthSettingContent(
+                                title = stringResource(R.string.dolby_dialogue_strength),
+                                value = dialogueAmount,
+                                range = context.resources.getInteger(R.integer.dialogue_enhancer_min).toFloat()..
+                                    context.resources.getInteger(R.integer.dialogue_enhancer_max).toFloat(),
+                                onValueChange = onDialogueAmountChange,
+                                onFinished = onDialogueAmountFinished,
+                            )
                         }
+                    }
+                    if (volumeSupported) {
+                        SwitchSettingRow(
+                            Icons.Default.GraphicEq, stringResource(R.string.dolby_volume_leveler),
+                            volume, onVolumeChange,
+                        )
                     }
                 }
             }
@@ -1236,7 +1254,7 @@ private fun ChoiceSetting(
     onSelected: (Int) -> Unit,
 ) {
     val hapticView = LocalView.current
-    val index = values.indexOf(selected.toString()).coerceAtLeast(0)
+    val index = values.indexOf(selected.toString())
     Card(shape = MaterialTheme.shapes.extraLarge,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
         Column(Modifier.fillMaxWidth().padding(18.dp).selectableGroup(),
@@ -1249,42 +1267,45 @@ private fun ChoiceSetting(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            entries.indices.toList().chunked(2).forEach { rowIndices ->
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    rowIndices.forEach { i ->
-                        val isSelected = i == index
-                        Surface(
-                            modifier = Modifier.weight(1f).heightIn(min = 52.dp).selectable(
-                                selected = isSelected,
-                                role = Role.RadioButton,
-                                onClick = {
-                                    hapticView.performDolbySelectionHaptic()
-                                    onSelected(i)
-                                },
-                            ),
-                            shape = MaterialTheme.shapes.large,
-                            color = if (isSelected) MaterialTheme.colorScheme.secondaryContainer
-                                else MaterialTheme.colorScheme.surfaceContainerHigh,
-                            contentColor = if (isSelected) MaterialTheme.colorScheme.onSecondaryContainer
-                                else MaterialTheme.colorScheme.onSurface,
-                            border = BorderStroke(
-                                1.dp,
-                                if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
-                                else MaterialTheme.colorScheme.outlineVariant,
-                            ),
-                        ) {
-                            Row(
-                                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Text(entries[i], style = MaterialTheme.typography.labelLarge,
-                                    modifier = Modifier.weight(1f), maxLines = 2)
-                                if (isSelected) {
-                                    Icon(Icons.Default.Check, contentDescription = null)
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val columns = if (maxWidth < 292.dp * LocalDensity.current.fontScale) 1 else 2
+                val choices = entries.indices.filter { values.getOrNull(it)?.toIntOrNull() != null }
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    choices.chunked(columns).forEach { indices ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            indices.forEach { i ->
+                                val active = i == index
+                                val colors = MaterialTheme.colorScheme
+                                val icon = when (values[i].toInt()) {
+                                    0 -> R.drawable.ic_ieq_off
+                                    1 -> R.drawable.ic_ieq_detailed
+                                    2 -> R.drawable.ic_ieq_balanced
+                                    3 -> R.drawable.ic_ieq_warm
+                                    else -> R.drawable.ic_equalizer_24
+                                }
+                                Surface(
+                                    modifier = Modifier.weight(1f).semantics { role = Role.RadioButton },
+                                    selected = active,
+                                    onClick = {
+                                        if (!active) {
+                                            hapticView.performDolbySelectionHaptic()
+                                            onSelected(i)
+                                        }
+                                    },
+                                    shape = if (active) CircleShape else RoundedCornerShape(16.dp),
+                                    color = if (active) colors.secondaryContainer else colors.surfaceContainerHigh,
+                                ) {
+                                    Row(
+                                        Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        if (active) Icon(Icons.Default.Check, null, Modifier.size(22.dp))
+                                        else Icon(painterResource(icon), null, Modifier.size(22.dp))
+                                        Text(entries[i], style = MaterialTheme.typography.labelLarge,
+                                            modifier = Modifier.weight(1f))
+                                    }
                                 }
                             }
                         }
@@ -1322,21 +1343,57 @@ private fun SwitchSetting(title: String, summary: String, checked: Boolean, onCh
 }
 
 @Composable
-private fun SwitchSettingRow(title: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
-    val hapticView = LocalView.current
-    Row(Modifier.fillMaxWidth().heightIn(min = 76.dp).toggleable(
-        value = checked,
-        role = Role.Switch,
-        onValueChange = { value ->
-            hapticView.performDolbyToggleHaptic(value)
-            onCheckedChange(value)
-        },
-    )
-        .padding(horizontal = 18.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = null)
+private fun EffectGroup(title: String, content: @Composable () -> Unit) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            title, modifier = Modifier.padding(start = 6.dp).semantics { heading() },
+            color = MaterialTheme.colorScheme.primary,
+            style = MaterialTheme.typography.titleSmall,
+        )
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) { content() }
+    }
+}
+
+@Composable
+private fun SwitchSettingRow(
+    icon: ImageVector,
+    title: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    content: @Composable () -> Unit = {},
+) {
+    val view = LocalView.current
+    val colors = MaterialTheme.colorScheme
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+            .background(colors.surfaceContainerLow).animateContentSize(),
+    ) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 72.dp).toggleable(
+                value = checked,
+                role = Role.Switch,
+                onValueChange = {
+                    view.performDolbyToggleHaptic(it)
+                    onCheckedChange(it)
+                },
+            ).padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Surface(
+                shape = if (checked) RoundedCornerShape(14.dp) else CircleShape,
+                color = if (checked) colors.primaryContainer else colors.surfaceContainerHigh,
+            ) {
+                Icon(icon, null, Modifier.size(40.dp).padding(9.dp),
+                    tint = if (checked) colors.onPrimaryContainer else colors.onSurfaceVariant)
+            }
+            Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            Switch(checked = checked, onCheckedChange = null)
+        }
+        content()
     }
 }
 
@@ -1345,7 +1402,6 @@ private fun StrengthSettingContent(
     title: String,
     value: Float,
     range: ClosedFloatingPointRange<Float>,
-    enabled: Boolean,
     onValueChange: (Float) -> Unit,
     onFinished: () -> Unit,
 ) {
@@ -1360,10 +1416,8 @@ private fun StrengthSettingContent(
             Surface(
                 modifier = Modifier.widthIn(min = 44.dp * LocalDensity.current.fontScale),
                 shape = MaterialTheme.shapes.small,
-                color = if (enabled) MaterialTheme.colorScheme.secondaryContainer
-                    else MaterialTheme.colorScheme.surfaceContainerHighest,
-                contentColor = if (enabled) MaterialTheme.colorScheme.onSecondaryContainer
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
             ) {
                 Text(
                     displayedValue.toString(),
@@ -1375,7 +1429,7 @@ private fun StrengthSettingContent(
         }
         Spacer(Modifier.height(10.dp))
         DolbySlider(value = displayedValue.toFloat(), onValueChange = { onValueChange(it.roundToInt().toFloat()) },
-            valueRange = range, enabled = enabled,
+            valueRange = range,
             steps = (range.endInclusive - range.start).roundToInt().minus(1).coerceAtLeast(0),
             modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp)
                 .semantics {

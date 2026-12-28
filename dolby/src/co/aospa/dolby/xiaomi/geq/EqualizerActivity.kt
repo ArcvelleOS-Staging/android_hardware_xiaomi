@@ -18,11 +18,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.navigation.compose.rememberNavController
 import co.aospa.dolby.xiaomi.DolbyController
+import co.aospa.dolby.xiaomi.DolbyTheme
 import co.aospa.dolby.xiaomi.R
 import co.aospa.dolby.xiaomi.geq.ui.EqualizerScreen
 import co.aospa.dolby.xiaomi.geq.ui.EqualizerViewModel
 import com.android.settingslib.spa.framework.compose.localNavController
-import com.android.settingslib.spa.framework.theme.SettingsTheme
 import com.android.settingslib.spa.widget.scaffold.SettingsScaffold
 
 class EqualizerActivity : ComponentActivity() {
@@ -33,7 +33,7 @@ class EqualizerActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            SettingsTheme {
+            DolbyTheme {
                 MainContent()
             }
         }
