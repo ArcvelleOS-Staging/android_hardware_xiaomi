@@ -427,6 +427,7 @@ private fun DolbyBottomBar(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
         shape = RoundedCornerShape(32.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .6f)),
     ) {
         BoxWithConstraints(
             Modifier.fillMaxWidth().padding(5.dp).clip(RoundedCornerShape(27.dp)),
@@ -485,7 +486,7 @@ private fun DolbyBottomBar(
                             .padding(vertical = 2.dp)
                             .graphicsLayer { scaleX = 1f + travelFraction * 0.12f }
                             .clip(RoundedCornerShape(27.dp))
-                            .background(MaterialTheme.colorScheme.secondaryContainer),
+                            .background(MaterialTheme.colorScheme.primaryContainer),
                     )
                 }
                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).selectableGroup()) {
@@ -517,7 +518,7 @@ private fun BottomBarItem(
         label = "navigation item press",
     )
     val iconColor by animateColorAsState(
-        targetValue = if (active) MaterialTheme.colorScheme.onSecondaryContainer
+        targetValue = if (active) MaterialTheme.colorScheme.onPrimaryContainer
             else MaterialTheme.colorScheme.onSurfaceVariant,
         label = "navigation item content color",
     )
@@ -959,7 +960,10 @@ private fun ProfilePicker(
         }
     }
     if (showProfiles) {
-        ModalBottomSheet(onDismissRequest = { showProfiles = false }) {
+        ModalBottomSheet(
+            onDismissRequest = { showProfiles = false },
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        ) {
             Column(
                 Modifier.fillMaxWidth().heightIn(max = 620.dp)
                     .verticalScroll(rememberScrollState())
@@ -1013,7 +1017,7 @@ private fun ProfilePicker(
                         },
                         shape = MaterialTheme.shapes.large,
                         color = if (selected) MaterialTheme.colorScheme.primaryContainer
-                            else MaterialTheme.colorScheme.surfaceContainerLow,
+                            else MaterialTheme.colorScheme.surfaceContainer,
                         contentColor = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
                             else MaterialTheme.colorScheme.onSurface,
                         border = BorderStroke(

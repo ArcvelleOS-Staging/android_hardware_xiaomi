@@ -150,7 +150,10 @@ internal fun AppProfileSheet(context: Context, onDismiss: () -> Unit) {
         }
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
         LazyColumn(
             Modifier.fillMaxWidth().fillMaxHeight(0.82f),
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 16.dp),
@@ -185,7 +188,7 @@ internal fun AppProfileSheet(context: Context, onDismiss: () -> Unit) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Card(
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
                         shape = MaterialTheme.shapes.extraLarge,
                     ) {
                         Row(

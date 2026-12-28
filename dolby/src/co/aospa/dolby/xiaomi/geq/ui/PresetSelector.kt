@@ -125,6 +125,7 @@ fun PresetSelector(
                     .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled = true),
                 shape = MaterialTheme.shapes.extraLarge,
                 color = MaterialTheme.colorScheme.surfaceContainer,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .6f)),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(start = 18.dp, end = 12.dp),
