@@ -11,11 +11,13 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.navigation.compose.rememberNavController
+import co.aospa.dolby.xiaomi.DolbyController
 import co.aospa.dolby.xiaomi.R
 import co.aospa.dolby.xiaomi.geq.ui.EqualizerScreen
 import co.aospa.dolby.xiaomi.geq.ui.EqualizerViewModel
@@ -25,6 +27,7 @@ import com.android.settingslib.spa.widget.scaffold.SettingsScaffold
 
 class EqualizerActivity : ComponentActivity() {
 
+    private val controller by lazy { DolbyController.getInstance(this) }
     private val viewModel: EqualizerViewModel by viewModels { EqualizerViewModel.Factory }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -45,6 +48,7 @@ class EqualizerActivity : ComponentActivity() {
             ) { paddingValues ->
                 EqualizerScreen(
                     viewModel = viewModel,
+                    enabled = controller.enabled.collectAsState().value,
                     modifier = Modifier.padding(paddingValues)
                 )
             }

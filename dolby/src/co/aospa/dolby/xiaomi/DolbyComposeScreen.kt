@@ -305,9 +305,17 @@ internal fun DolbyComposeScreen(
                                 },
                                 onBassChange = { value ->
                                     applySetting {
-                                        controller.setBassEnhancerEnabled(value, profile)
-                                        store.putBoolean(PREF_BASS, value)
-                                        bass = value
+                                        synchronized(controller.settingsLock) {
+                                            if (controller.enabled.value &&
+                                                controller.activeProfile.value == settingsKey.first &&
+                                                controller.settingsRevision.value == settingsKey.second &&
+                                                controller.effectGeneration.value == settingsKey.third
+                                            ) {
+                                                controller.setBassEnhancerEnabled(value, settingsKey.first)
+                                                store.putBoolean(PREF_BASS, value)
+                                                bass = value
+                                            }
+                                        }
                                     }
                                 },
                             )
@@ -380,10 +388,16 @@ internal fun DolbyComposeScreen(
         )
     }
 
+    LaunchedEffect(enabled) {
+        if (!enabled) {
+            showDeviceProfiles = false
+            showAppProfiles = false
+        }
+    }
     if (showDeviceProfiles && enabled) {
         DeviceProfileSheet(controller) { showDeviceProfiles = false }
     }
-    if (showAppProfiles) {
+    if (showAppProfiles && enabled) {
         AppProfileSheet(context = context, onDismiss = { showAppProfiles = false })
     }
 }
@@ -1054,9 +1068,9 @@ internal fun AdvancedPage(
     onDialogueChange: (Boolean) -> Unit,
     onVolumeChange: (Boolean) -> Unit,
     onDialogueAmountChange: (Float) -> Unit,
-    onDialogueAmountFinished: (Int) -> Unit,
+    onDialogueAmountFinished: () -> Unit,
     onStereoAmountChange: (Float) -> Unit,
-    onStereoAmountFinished: (Int) -> Unit,
+    onStereoAmountFinished: () -> Unit,
 ) {
     val hapticView = LocalView.current
     val profileValues = stringArrayResource(R.array.dolby_profile_values)
@@ -1317,7 +1331,7 @@ private fun StrengthSettingContent(
     range: ClosedFloatingPointRange<Float>,
     enabled: Boolean,
     onValueChange: (Float) -> Unit,
-    onFinished: (Int) -> Unit,
+    onFinished: () -> Unit,
 ) {
     val displayedValue = value.coerceIn(range).roundToInt()
     Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {
@@ -1352,6 +1366,7 @@ private fun StrengthSettingContent(
                     contentDescription = title
                     stateDescription = displayedValue.toString()
                 },
-            onValueChangeFinished = { onFinished(displayedValue) })
+            onValueChangeFinished = onFinished,
+        )
     }
 }

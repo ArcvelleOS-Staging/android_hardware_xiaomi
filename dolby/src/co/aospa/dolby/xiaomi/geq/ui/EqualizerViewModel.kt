@@ -351,8 +351,10 @@ class EqualizerViewModel(
         if (adjusted != EqualizerCurve.toNative(current)) applyTuning(adjusted, profile, revision)
     }
 
-    fun setGain(index: Int, gain: Int, inProMode: Boolean) {
-        if (inProMode != _proMode.value || !canEdit()) return
+    fun setGain(index: Int, gain: Int, inProMode: Boolean, profile: Int, revision: Long) {
+        if (profile != currentProfile || revision != loadedRevision ||
+            inProMode != _proMode.value || !canEdit()
+        ) return
         val current = _preset.value
         val nativeGains = EqualizerCurve.toNative(current.bandGains)
         val editorGains = if (inProMode) nativeGains else EqualizerCurve.toStandard(nativeGains)

@@ -109,7 +109,7 @@ fun EqualizerBands(viewModel: EqualizerViewModel) {
     fun selectBand(index: Int) { selectedNative = if (proMode) index else index * 2 }
     val selectedBand = bandGains[selected]
     var graphGain by remember(preset, proMode, profile, revision) { mutableStateOf<Int?>(null) }
-    var sliderPosition by remember(preset, selected, proMode) {
+    var sliderPosition by remember(preset, selected, proMode, profile, revision) {
         mutableFloatStateOf(selectedBand.gain / 100f)
     }
     val primary = MaterialTheme.colorScheme.primary
@@ -302,9 +302,7 @@ fun EqualizerBands(viewModel: EqualizerViewModel) {
                                         },
                                         onDragEnd = {
                                             graphGain?.takeIf { it != bandGains[index].gain }?.let {
-                                                if (viewModel.activeProfile.value == profile &&
-                                                    viewModel.tuningRevision.value == revision
-                                                ) viewModel.setGain(index, it, proMode)
+                                                viewModel.setGain(index, it, proMode, profile, revision)
                                             }
                                             graphGain = null
                                         },
@@ -426,12 +424,12 @@ fun EqualizerBands(viewModel: EqualizerViewModel) {
                     }
                 }
             }
-            key(proMode, selected) {
+            key(profile, revision, proMode, selected) {
                 DolbySlider(
                     value = displayedGain,
                     onValueChange = { sliderPosition = it },
                     onValueChangeFinished = {
-                        viewModel.setGain(selected, (sliderPosition * 100f).toInt(), inProMode = proMode)
+                        viewModel.setGain(selected, (sliderPosition * 100f).roundToInt(), proMode, profile, revision)
                     },
                     valueRange = -1f..1f,
                     modifier = Modifier.fillMaxWidth().semantics {

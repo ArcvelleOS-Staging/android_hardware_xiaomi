@@ -30,6 +30,7 @@ import co.aospa.dolby.xiaomi.DolbyConstants.Companion.PREF_SPK_VIRTUALIZER
 import co.aospa.dolby.xiaomi.DolbyConstants.Companion.PREF_STEREO_WIDENING
 import co.aospa.dolby.xiaomi.DolbyConstants.Companion.PREF_VOLUME
 import co.aospa.dolby.xiaomi.preference.DolbyPreferenceStore
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -123,8 +124,9 @@ internal fun AdvancedProfileEditor(
         val target = settingsKey
         try {
             val applied = synchronized(controller.settingsLock) {
-                if (!controller.enabled.value || snapshot == null || latestKey.first != target.first ||
-                    latestKey.second != target.second || controller.settingsRevision.value != target.second
+                if (!controller.enabled.value || snapshot == null || latestKey != target ||
+                    editingProfile != target.first || controller.settingsRevision.value != target.second ||
+                    controller.effectGeneration.value != target.third
                 ) return@synchronized false
                 val store = DolbyPreferenceStore(context).apply { profile = target.first }
                 update(target.first, store)
@@ -142,7 +144,7 @@ internal fun AdvancedProfileEditor(
     }
 
     // Recreate gesture state when changing editing target or restoring defaults.
-    key(editingProfile, revision) {
+    key(settingsKey) {
         AdvancedPage(
             context = context,
             profile = editingProfile,
@@ -193,7 +195,8 @@ internal fun AdvancedProfileEditor(
                 localEditRevision++
                 dialogueAmount = it
             },
-            onDialogueAmountFinished = { value ->
+            onDialogueAmountFinished = {
+                val value = dialogueAmount.roundToInt()
                 applySetting(onApplied = { snapshot = snapshot?.copy(dialogueAmount = value) }) { target, store ->
                     controller.setDialogueEnhancerAmount(value, target)
                     store.putInt(PREF_DIALOGUE_AMOUNT, value)
@@ -203,7 +206,8 @@ internal fun AdvancedProfileEditor(
                 localEditRevision++
                 stereoAmount = it
             },
-            onStereoAmountFinished = { value ->
+            onStereoAmountFinished = {
+                val value = stereoAmount.roundToInt()
                 applySetting(onApplied = { snapshot = snapshot?.copy(stereoAmount = value) }) { target, store ->
                     controller.setStereoWideningAmount(value, target)
                     store.putInt(PREF_STEREO_WIDENING, value)
