@@ -17,6 +17,7 @@ import android.provider.Settings
 import android.util.Log
 import android.widget.Toast
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -99,7 +100,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -120,7 +120,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 import kotlin.math.abs
 import kotlinx.coroutines.launch
@@ -163,6 +162,8 @@ internal fun DolbyComposeScreen(
     var showAppProfiles by remember { mutableStateOf(false) }
     val enabled by controller.enabled.collectAsState()
     val profile by controller.activeProfile.collectAsState()
+    val source by controller.activeSource.collectAsState()
+    val output = outputs.firstOrNull { it.current }
     val settingsRevision by controller.settingsRevision.collectAsState()
     val effectGeneration by controller.effectGeneration.collectAsState()
     LaunchedEffect(pagerState, hapticView) {
@@ -281,7 +282,9 @@ internal fun DolbyComposeScreen(
                                 enabled = enabled,
                                 profile = profile,
                                 homeProfile = homeProfile,
-                                outputName = outputs.firstOrNull { it.current }?.output?.name,
+                                outputName = output?.output?.name,
+                                assignedProfile = output?.profile,
+                                source = source,
                                 onDeviceProfilesClick = { showDeviceProfiles = true },
                                 bass = bass,
                                 settingsLoaded = settingsLoaded,
@@ -548,6 +551,8 @@ private fun BottomBarItem(
 @Composable
 private fun HomePage(
     outputName: String?,
+    assignedProfile: Int?,
+    source: ProfileSource,
     homeProfile: Int,
     onDeviceProfilesClick: () -> Unit,
     enabled: Boolean,
@@ -562,79 +567,84 @@ private fun HomePage(
     onBassChange: (Boolean) -> Unit,
 ) {
     val hapticView = LocalView.current
-    val index = stringArrayResource(R.array.dolby_profile_values).indexOf(profile.toString())
-    val activeName = stringArrayResource(R.array.dolby_profile_entries).getOrNull(index)
+    val values = stringArrayResource(R.array.dolby_profile_values)
+    val entries = stringArrayResource(R.array.dolby_profile_entries)
+    val activeName = entries.getOrNull(values.indexOf(profile.toString()))
+    val assignedName = entries.getOrNull(values.indexOf(assignedProfile.toString()))
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
+        val colors = MaterialTheme.colorScheme
         val powerColor by animateColorAsState(
-            if (enabled) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+            if (enabled) colors.primaryContainer else colors.surfaceContainerHigh,
             label = "Dolby power",
         )
-        Card(
-            shape = RoundedCornerShape(32.dp),
-            colors = CardDefaults.cardColors(containerColor = powerColor),
+        val radius by animateDpAsState(if (enabled) 18.dp else 32.dp, label = "Power shape")
+        Column(
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp))
+                .background(powerColor).padding(6.dp),
         ) {
             Row(
-                Modifier.fillMaxWidth().toggleable(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).toggleable(
                     value = enabled,
                     role = Role.Switch,
                     onValueChange = { value ->
                         hapticView.performDolbyToggleHaptic(value)
                         onEnabledChange(value)
                     },
-                ).padding(horizontal = 18.dp, vertical = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                ).padding(horizontal = 12.dp, vertical = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                val iconContainer by animateColorAsState(
-                    targetValue = if (enabled) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.surfaceContainerHigh,
-                    label = "Dolby power icon container",
-                )
-                val iconTint by animateColorAsState(
-                    targetValue = if (enabled) MaterialTheme.colorScheme.onPrimary
-                        else MaterialTheme.colorScheme.onSurfaceVariant,
-                    label = "Dolby power icon",
-                )
                 Surface(
-                    shape = if (enabled) RoundedCornerShape(16.dp) else CircleShape,
-                    color = iconContainer,
+                    shape = RoundedCornerShape(radius),
+                    color = if (enabled) colors.primary else colors.surfaceContainerHighest,
                 ) {
                     Icon(
-                        painter = painterResource(R.drawable.ic_dolby),
-                        contentDescription = null,
-                        tint = iconTint,
-                        modifier = Modifier.size(48.dp).padding(11.dp),
+                        painterResource(R.drawable.ic_dolby), null,
+                        modifier = Modifier.size(52.dp).padding(12.dp),
+                        tint = if (enabled) colors.onPrimary else colors.onSurfaceVariant,
                     )
                 }
-                Column(
+                Text(
+                    stringResource(R.string.dolby_enable),
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(3.dp),
-                ) {
-                    Text(
-                        stringResource(R.string.dolby_enable),
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                        color = if (enabled) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
-                    )
-                    Text(
-                        when {
-                            !enabled -> stringResource(R.string.dolby_powered_off_summary)
-                            activeName != null && outputName != null ->
-                                stringResource(R.string.dolby_output_and_profile, outputName, activeName)
-                            activeName != null -> stringResource(R.string.dolby_profile_in_use, activeName)
-                            else -> stringResource(R.string.dolby_enabled_summary)
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Switch(
-                    checked = enabled,
-                    onCheckedChange = null,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (enabled) colors.onPrimaryContainer else colors.onSurface,
                 )
+                Switch(checked = enabled, onCheckedChange = null)
+            }
+            if (enabled && activeName != null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp, 12.dp, 26.dp, 26.dp))
+                        .background(colors.surface.copy(alpha = .76f))
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    Icon(painterResource(profileIcon(profile)), null, Modifier.size(32.dp), tint = colors.primary)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            stringResource(when (source) {
+                                ProfileSource.HOME -> R.string.dolby_source_home
+                                ProfileSource.DEVICE -> R.string.dolby_source_device
+                                ProfileSource.APP -> R.string.dolby_source_app
+                            }),
+                            style = MaterialTheme.typography.labelMedium, color = colors.primary,
+                        )
+                        Text(
+                            activeName, style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.SemiBold, color = colors.onSurface,
+                        )
+                        outputName?.let {
+                            Text(it, style = MaterialTheme.typography.bodyMedium,
+                                color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
             }
         }
         if (enabled) {
@@ -642,7 +652,7 @@ private fun HomePage(
                 ProfilePicker(profile = homeProfile, onSelected = onProfileSelected)
                 ProfileAssignmentRow(
                     R.drawable.ic_dolby_spatial_audio, stringResource(R.string.dolby_device_profiles),
-                    outputName?.let { stringResource(R.string.dolby_device_current, it) }
+                    assignedName?.let { stringResource(R.string.dolby_device_assignment, it) }
                         ?: stringResource(R.string.dolby_device_card_summary),
                     onDeviceProfilesClick,
                 )
@@ -651,9 +661,6 @@ private fun HomePage(
                     stringResource(R.string.dolby_app_profiles_card_summary), onAppProfilesClick, last = true,
                 )
             }
-            Text(stringResource(R.string.dolby_category_settings),
-                style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp),
-                modifier = Modifier.padding(start = 4.dp))
             if (settingsLoaded) {
                 SwitchSetting(
                     title = stringResource(R.string.dolby_bass_enhancer),
@@ -796,11 +803,77 @@ private fun SpatialAudioCard() {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Text(
-                    "›",
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+private fun profileIcon(profile: Int) = when (profile) {
+    0 -> R.drawable.ic_dolby_profile_dynamic
+    1 -> R.drawable.ic_dolby_profile_video
+    2 -> R.drawable.ic_dolby_profile_music
+    8 -> R.drawable.ic_dolby_profile_voice
+    else -> R.drawable.ic_dolby_profile_custom
+}
+
+internal fun profileColumns(width: Float, fontScale: Float, count: Int): Int {
+    val capacity = ((width + 6f) / (64f * fontScale.coerceAtLeast(1f) + 6f)).toInt()
+    // Balance the last row rather than leaving one orphan in a five-profile set.
+    return when {
+        count <= capacity -> count.coerceAtLeast(1)
+        capacity >= 3 -> 3
+        else -> capacity.coerceAtLeast(1)
+    }
+}
+
+@Composable
+private fun ProfileTiles(
+    entries: Array<String>,
+    values: Array<String>,
+    profile: Int,
+    onSelected: (Int) -> Unit,
+) {
+    val view = LocalView.current
+    val choices = entries.mapIndexedNotNull { index, label ->
+        values.getOrNull(index)?.toIntOrNull()?.let { it to label }
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val columns = profileColumns(maxWidth.value, LocalDensity.current.fontScale, choices.size)
+        Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            choices.chunked(columns).forEach { row ->
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    row.forEach { (id, label) ->
+                        val selected = profile == id
+                        val colors = MaterialTheme.colorScheme
+                        val radius by animateDpAsState(if (selected) 26.dp else 14.dp, label = "Profile shape")
+                        val background by animateColorAsState(
+                            if (selected) colors.primary else colors.surfaceContainerHigh,
+                            label = "Profile tile",
+                        )
+                        Column(
+                            modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 76.dp)
+                                .clip(RoundedCornerShape(radius)).background(background)
+                                .selectable(selected, role = Role.RadioButton) {
+                                    if (!selected) {
+                                        view.performDolbySelectionHaptic()
+                                        onSelected(id)
+                                    }
+                                }.padding(horizontal = 3.dp, vertical = 12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
+                        ) {
+                            if (selected) {
+                                Icon(Icons.Default.Check, null, Modifier.size(24.dp), tint = colors.onPrimary)
+                            } else {
+                                Icon(painterResource(profileIcon(id)), null, Modifier.size(24.dp), tint = colors.primary)
+                            }
+                            Text(label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center,
+                                color = if (selected) colors.onPrimary else colors.onSurface)
+                        }
+                    }
+                }
             }
         }
     }
@@ -818,14 +891,7 @@ private fun ProfilePicker(
     val hapticView = LocalView.current
     val entries = stringArrayResource(R.array.dolby_profile_entries)
     val values = stringArrayResource(R.array.dolby_profile_values)
-    val ids = intArrayOf(
-        R.drawable.ic_dolby_profile_dynamic,
-        R.drawable.ic_dolby_profile_video,
-        R.drawable.ic_dolby_profile_music,
-        R.drawable.ic_dolby_profile_voice,
-        R.drawable.ic_dolby_profile_custom,
-    )
-    val index = values.indexOf(profile.toString()).takeIf { it >= 0 } ?: 0
+    val index = values.indexOf(profile.toString())
     var showProfiles by remember { mutableStateOf(false) }
     if (editing) {
         Surface(
@@ -834,92 +900,42 @@ private fun ProfilePicker(
                 showProfiles = true
             },
             modifier = modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
-            color = lerp(
-                MaterialTheme.colorScheme.surfaceContainerLow,
-                MaterialTheme.colorScheme.secondaryContainer,
-                .24f,
-            ),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .55f)),
+            shape = RoundedCornerShape(28.dp),
+            color = MaterialTheme.colorScheme.secondaryContainer,
         ) {
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 64.dp)
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    stringResource(R.string.dolby_advanced_tune_profile),
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Row(
-                    modifier = Modifier.weight(1.2f),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                ) {
-                    Icon(
-                        painterResource(ids[index]), contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.height(20.dp).width(20.dp),
-                    )
-                    Text(
-                        entries[index], modifier = Modifier.weight(1f, fill = false),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary,
-                        textAlign = TextAlign.End,
-                        maxLines = 2, overflow = TextOverflow.Ellipsis,
-                    )
-                    Icon(Icons.Default.ArrowDropDown, contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary)
+                Icon(painterResource(profileIcon(profile)), null, Modifier.size(28.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.dolby_advanced_tune_profile), style = MaterialTheme.typography.labelMedium)
+                    Text(entries.getOrNull(index) ?: stringResource(R.string.dolby_advanced_choose_profile),
+                        style = MaterialTheme.typography.titleLarge)
                 }
+                Icon(Icons.Default.ArrowDropDown, null)
             }
         }
     } else {
-        Card(modifier = modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp, 28.dp, 6.dp, 6.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-            Column(Modifier.fillMaxWidth()) {
-                Surface(
-                    onClick = {
-                        hapticView.performDolbySelectionHaptic()
-                        showProfiles = true
-                    },
-                    shape = RoundedCornerShape(28.dp, 28.dp, 6.dp, 6.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                ) {
-                    Row(Modifier.fillMaxWidth().heightIn(min = 96.dp).padding(horizontal = 18.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        Box(
-                            Modifier.size(40.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.primaryContainer),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(painterResource(ids[index]), null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
-                        }
-                        Column(Modifier.weight(1f)) {
-                            Text(stringResource(R.string.dolby_profile_label),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(entries[index], style = MaterialTheme.typography.titleLarge)
-                        }
-                        if (LocalDensity.current.fontScale > 1.25f) {
-                            Icon(Icons.Default.ArrowDropDown, null, tint = MaterialTheme.colorScheme.primary)
-                        } else Surface(
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.secondaryContainer,
-                        ) {
-                            Text(
-                                stringResource(R.string.dolby_profile_change),
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            )
-                        }
-                    }
+        Column(
+            modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp, 28.dp, 6.dp, 6.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                .padding(start = 12.dp, top = 4.dp, end = 12.dp, bottom = 12.dp),
+        ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.dolby_profile_label),
+                    modifier = Modifier.weight(1f).padding(start = 6.dp).semantics { heading() },
+                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                IconButton(onClick = { showProfiles = true }) {
+                    Icon(Icons.Default.Info, stringResource(R.string.dolby_profile_details),
+                        tint = MaterialTheme.colorScheme.primary)
                 }
             }
+            ProfileTiles(entries, values, profile, onSelected)
+            Text(stringResource(R.string.dolby_follow_home_summary),
+                modifier = Modifier.padding(start = 6.dp, top = 10.dp, end = 6.dp),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
     if (showProfiles) {
@@ -1000,7 +1016,7 @@ private fun ProfilePicker(
                                     else MaterialTheme.colorScheme.primary,
                             ) {
                                 Icon(
-                                    painterResource(ids[i]),
+                                    painterResource(profileIcon(profileValue)),
                                     contentDescription = null,
                                     modifier = Modifier.padding(12.dp).height(24.dp).width(24.dp),
                                 )

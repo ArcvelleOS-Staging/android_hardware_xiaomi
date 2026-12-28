@@ -32,6 +32,12 @@
     <string name="dolby_profile_title">Choose a profile</string>
     <string name="dolby_profile_picker_summary">Choose the Dolby tuning that suits what you’re listening to.</string>
     <string name="dolby_profile_label">Home profile</string>
+    <string name="dolby_profile_details">About sound profiles</string>
+    <string name="dolby_source_home">Using Home profile</string>
+    <string name="dolby_source_device">Using device profile</string>
+    <string name="dolby_source_app">Using app profile</string>
+    <string name="dolby_device_assignment">Assigned profile · %1$s</string>
+    <string name="dolby_follow_home_summary">Used when no app or device profile applies.</string>
     <string name="dolby_profile_change">Change</string>
     <string name="dolby_profile_recommended">Recommended</string>
     <string name="dolby_profile_dynamic_summary">Dolby adjusts sound automatically.</string>
@@ -106,7 +112,7 @@
     <string name="dolby_connect_headphones">Connect headphones</string>
     <string name="dolby_reset_all">Reset profiles</string>
     <string name="dolby_reset_action">Reset</string>
-    <string name="dolby_reset_all_message">This restores Dolby tuning and EQ for every profile to device defaults. Saved presets and app assignments are kept.</string>
+    <string name="dolby_reset_all_message">This restores Dolby tuning and EQ for every profile to device defaults. Saved presets, app profiles and device assignments are kept.</string>
     <string name="dolby_reset_all_feedback">Dolby settings restored to defaults</string>
     <string name="dolby_strength">Strength</string>
     <string name="dolby_stereo_widening">Stereo widening strength</string>
@@ -147,7 +153,7 @@
 
     <!-- Dolby profiles -->
     <string name="dolby_profile_dynamic">Dynamic</string>
-    <string name="dolby_profile_video">Movie/Video</string>
+    <string name="dolby_profile_video">Movie</string>
     <string name="dolby_profile_music">Music</string>
     <string name="dolby_profile_voice">Voice</string>
     <string name="dolby_profile_custom">Custom</string>

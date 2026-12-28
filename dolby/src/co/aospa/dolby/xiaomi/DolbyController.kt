@@ -25,6 +25,14 @@ import co.aospa.dolby.xiaomi.geq.data.PresetCurveCodec
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
+internal enum class ProfileSource { HOME, DEVICE, APP }
+
+internal fun profileSource(app: Int?, device: Int?) = when {
+    app != null -> ProfileSource.APP
+    device != null -> ProfileSource.DEVICE
+    else -> ProfileSource.HOME
+}
+
 internal data class ProfileSettings(
     val volume: Boolean,
     val dialogue: Boolean,
@@ -68,6 +76,8 @@ internal class DolbyController private constructor(
     private val _effectGeneration = MutableStateFlow(0L)
     internal val effectGeneration = _effectGeneration.asStateFlow()
     private var appProfileOverride: Int? = null
+    private val _activeSource = MutableStateFlow(ProfileSource.HOME)
+    internal val activeSource = _activeSource.asStateFlow()
 
     internal val deviceProfiles = DeviceProfiles(context, profileIds)
     private val _homeProfile = MutableStateFlow(readSavedHomeProfile())
@@ -342,7 +352,7 @@ internal class DolbyController private constructor(
         startupResetPending = false
         previous?.let { runCatching { it.release() } }
         _enabled.value = power
-        _activeProfile.value = selectedProfile
+        publishProfile(selectedProfile)
         // Recovery refreshes readers without invalidating edits accepted before it.
         // Only an explicit profile reset advances the write barrier above.
         _effectGeneration.value++
@@ -451,11 +461,17 @@ internal class DolbyController private constructor(
         }
     }
 
+    // Publish the source even when two rules select the same profile.
+    private fun publishProfile(value: Int) {
+        _activeProfile.value = value
+        _activeSource.value = profileSource(appProfileOverride, deviceProfiles.selectedProfile)
+    }
+
     private fun applyProfile(value: Int) {
         synchronized(settingsLock) {
             require(value in profileIds) { "Unknown Dolby profile: $value" }
             withEffect { it.profile = value }
-            _activeProfile.value = value
+            publishProfile(value)
         }
     }
 
